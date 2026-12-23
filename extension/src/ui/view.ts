@@ -106,7 +106,10 @@ export class HistoryView extends St.BoxLayout {
             actions: {
                 query: () => this.query,
                 tile: id => this.tiles.get(id) ?? null,
-                hover: index => this.select(index, false),
+                hover: index => {
+                    if (index !== this.list.selected)
+                        this.select(index, false);
+                },
                 activate: (item, rich) => this.callbacks.choose(item, rich),
                 pin: item => this.pin(item),
                 remove: item => this.remove(item),

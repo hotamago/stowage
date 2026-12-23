@@ -73,6 +73,7 @@ echo "== install the extension into $EXT_DIR"
 # Copy next to the destination and rename, so a failed copy never leaves a half-installed extension.
 tmp="$EXT_DIR.new.$$"
 rm -rf "$tmp"
+mkdir -p "$tmp"
 trap 'rm -rf "$tmp"' EXIT
 cp -a "$EXT_SRC/." "$tmp/"
 rm -rf "$EXT_DIR"

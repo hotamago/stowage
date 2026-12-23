@@ -110,9 +110,11 @@ export class Row extends St.Button {
             const shift = (global.get_pointer()[2] & Clutter.ModifierType.SHIFT_MASK) !== 0;
             act(i => actions.activate(i, shift))();
         });
-        row.connect('notify::hover', () => {
-            if (row.hover && row.item)
+        // Not `hover`: rows also move under a resting pointer while the keyboard scrolls.
+        row.connect('motion-event', () => {
+            if (row.item)
                 actions.hover(row.index);
+            return Clutter.EVENT_PROPAGATE;
         });
         return row;
     }

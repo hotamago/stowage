@@ -166,18 +166,14 @@ export default class StowagePreferences extends ExtensionPreferences {
             icon_name: 'security-high-symbolic',
         });
 
-        const mode = new Adw.PreferencesGroup();
+        const mode = new Adw.PreferencesGroup({
+            description: _('Contents marked as secret by password managers are never recorded.'),
+        });
         mode.add(this.switchRow(settings, 'private-mode', _('Private mode')));
         mode.add(this.shortcutRow(settings, 'toggle-private-mode', _('Toggle Private Mode')));
         page.add(mode);
 
         page.add(this.excludedAppsGroup(settings));
-
-        const secret = new Adw.PreferencesGroup();
-        secret.add(new Adw.ActionRow({
-            title: _('Contents marked as secret by password managers are never recorded.'),
-        }));
-        page.add(secret);
 
         const advanced = new Adw.PreferencesGroup({title: _('Advanced')});
         advanced.add(this.switchRow(settings, 'debug-logging', _('Debug logging')));
@@ -191,28 +187,23 @@ export default class StowagePreferences extends ExtensionPreferences {
     private excludedAppsGroup(settings: Gio.Settings): Adw.PreferencesGroup {
         const group = new Adw.PreferencesGroup({title: _('Never record from these apps')});
         const rows: Adw.ActionRow[] = [];
-        const addButton = new Gtk.Button({
-            label: _('Add app…'),
-            halign: Gtk.Align.START,
-        });
+        const addButton = new Gtk.Button({label: _('Add app…'), css_classes: ['flat']});
         addButton.connect('clicked', () => {
             const root = addButton.get_root() as Gtk.Window | null;
             if (root)
                 this.openAppDialog(settings, root);
         });
-        group.add(addButton);
+        group.set_header_suffix(addButton);
 
         const rebuild = () => {
             for (const row of rows)
                 group.remove(row);
             rows.length = 0;
-            group.remove(addButton);
             for (const id of settings.get_strv('excluded-apps')) {
                 const row = this.excludedAppRow(settings, id);
                 rows.push(row);
                 group.add(row);
             }
-            group.add(addButton);
         };
         rebuild();
 
@@ -361,7 +352,7 @@ export default class StowagePreferences extends ExtensionPreferences {
 
     private shortcutRow(settings: Gio.Settings, key: SettingKey, title: string): Adw.ActionRow {
         const row = new Adw.ActionRow({title, activatable: true});
-        const label = new Gtk.ShortcutLabel({disabled_text: _('Disabled')});
+        const label = new Gtk.ShortcutLabel({disabled_text: _('Disabled'), valign: Gtk.Align.CENTER});
         const sync = () => {
             label.set_accelerator(settings.get_strv(key)[0] ?? '');
         };

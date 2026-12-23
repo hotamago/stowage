@@ -58,7 +58,8 @@ class Session:
             self.install()
         (d / "config/glib-2.0/settings/keyfile").write_text(
             f"[org/gnome/shell]\nenabled-extensions=['{UUID}']\ndisable-extension-version-validation=true\n"
-            f"welcome-dialog-last-shown-version='999'\n\n{self.dconf}\n")
+            f"welcome-dialog-last-shown-version='999'\n\n[org/gnome/desktop/interface]\nenable-hot-corners=false\n"
+            f"{self.dconf}\n")
         self.env = {
             "HOME": f"{d}/home", "USER": os.environ.get("USER", "user"), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
             "XDG_RUNTIME_DIR": f"{d}/run", "XDG_CONFIG_HOME": f"{d}/config", "XDG_CACHE_HOME": f"{d}/cache",
@@ -84,6 +85,10 @@ class Session:
             globalThis.__press = keys => { const t = () => GLib.get_monotonic_time();
                 keys.forEach(k => __kb.notify_keyval(t(), k, C.KeyState.PRESSED));
                 [...keys].reverse().forEach(k => __kb.notify_keyval(t(), k, C.KeyState.RELEASED)); };
+            globalThis.__mouse = global.stage.context.get_backend().get_default_seat()
+                .create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
+            // Away from the corner: from there every move would first cross the top bar.
+            __mouse.notify_absolute_motion(GLib.get_monotonic_time(), global.stage.width / 2, global.stage.height / 2);
             Main.overview.hide(); true""")
         time.sleep(1.5)
 
@@ -131,6 +136,15 @@ class Session:
         self.eval(f"__press([{','.join(f'C.KEY_{k}' for k in keys)}]); true")
         time.sleep(0.12)
 
+    def point(self, actor, click=False):
+        """Move the pointer to the middle of an actor of the extension."""
+        self.eval(f"""(r => {{ const [x, y] = ({actor}).get_transformed_position(), [w, h] = ({actor}).get_transformed_size();
+            __mouse.notify_absolute_motion(GLib.get_monotonic_time(), x + w / 2, y + h / 2); }})({self.RUNTIME}); true""")
+        time.sleep(.2)
+        if click:
+            self.eval("[1, 0].forEach(s => __mouse.notify_button(GLib.get_monotonic_time(), C.BUTTON_PRIMARY, s)); true")
+            time.sleep(.3)
+
     def type(self, text):
         self.eval(f"for (const c of {json.dumps(text)}) __press([C.unicode_to_keysym(c.codePointAt(0))]); true")
         time.sleep(0.25)
@@ -164,8 +178,9 @@ class Session:
 
     # ----- apps ---------------------------------------------------------------
 
-    def app(self, name):
-        child = self.spawn(["gjs", "-m", str(ROOT / "tests/headless/client.js"), name, f"{self.dir}/apps"], name)
+    def app(self, name, terminal=False):
+        script = ["terminal.js"] if terminal else ["-m", "client.js"]
+        child = self.spawn(["gjs", *script[:-1], str(ROOT / "tests/headless" / script[-1]), name, f"{self.dir}/apps"], name)
         self.wait((self.dir / "apps" / f"{name}.txt").exists, f"{name} starts", 20)
         self.focus(name)
         return child

@@ -51,6 +51,8 @@ stowage ($VERSION) unstable; urgency=medium
 EOF
 gzip -9n "$PKG/usr/share/doc/stowage/changelog"
 
+chmod -R u=rwX,go=rX "$PKG/usr"
+
 mkdir -p "$PKG/DEBIAN"
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: stowage

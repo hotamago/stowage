@@ -42,7 +42,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git build-essential gnome-shell gjs \
-            gir1.2-gtk-4.0 dbus-daemon libglib2.0-bin gettext nodejs npm python3 procps adwaita-icon-theme fonts-cantarell
+            gir1.2-gtk-4.0 gir1.2-vte-2.91 dbus-daemon libglib2.0-bin gettext nodejs npm python3 procps adwaita-icon-theme fonts-cantarell
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

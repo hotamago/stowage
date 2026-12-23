@@ -3,7 +3,7 @@
 
   tests/headless/run                    all tests
   tests/headless/run copy_paste images  only these
-  tests/headless/run --shots DIR        also save screenshots of the menu, dark and light
+  tests/headless/run --shots DIR        first save screenshots of the menu, dark and light
 
 Needs GNOME Shell 50, gjs, GTK 4, `cargo build --release` and `npm run build` in extension/.
 """
@@ -76,6 +76,16 @@ def copy_paste(s):
     s.wait(lambda: s.text_of("reader") == "tiếng Việt có dấu", "pasted into the other app")
     check(not s.menu_open(), "the menu is closed")
     wait_history(s, ["tiếng Việt có dấu", "third", "first one"], "used entry moved up, nothing recorded twice")
+
+
+@test()
+def terminal(s):
+    """Terminals get their own paste shortcut."""
+    s.cli("add", input="echo tiếng Việt")
+    s.app("shell", terminal=True)
+    s.open_menu()
+    s.press("Return")
+    s.wait(lambda: s.text_of("shell") == "echo tiếng Việt", "pasted into the terminal")
 
 
 @test()
@@ -297,6 +307,28 @@ def keyboard(s):
     s.wait(lambda: s.text_of("writer") == "typedentry 27", "Ctrl+3 pastes the third entry")
 
 
+@test("[org/gnome/shell/extensions/stowage]\nopen-position='center'")
+def pointer(s):
+    """The mouse selects, scrolls and clicks, and does not fight the keyboard."""
+    s.app("writer")
+    for i in range(60):
+        s.cli("add", input=f"entry {i}")
+    row = lambda n: f"r.view.list.rows.find(x => x.visible && x.index === {n})"
+    s.open_menu()
+    s.point(row(3))
+    equal(s.ext("r.view.list.selected"), 3, "the row under the pointer")
+    for _ in range(12):
+        s.press("Down")
+    equal(s.ext("r.view.list.selected"), 15, "the keyboard moves on although the pointer rests on a row")
+    s.point(row(14))
+    s.point(f"{row(14)}.pin", click=True)
+    s.wait(lambda: s.previews("-f", "pinned") == ["entry 45"], "the pin button")
+    check(s.menu_open(), "stays open")
+    s.press("Control_L", "Home")
+    s.point(row(2), click=True)
+    s.wait(lambda: s.text_of("writer") == "entry 58", "a click pastes")
+
+
 @test()
 def clear_current(s):
     """Deleting what is in the clipboard empties the clipboard too."""
@@ -369,7 +401,7 @@ def sample_history(s):
 def shots(directory):
     directory.mkdir(parents=True, exist_ok=True)
     for scheme, value in (("dark", "prefer-dark"), ("light", "prefer-light")):
-        with Session(f"[org/gnome/desktop/interface]\ncolor-scheme='{value}'\naccent-color='blue'\n"
+        with Session(f"color-scheme='{value}'\naccent-color='blue'\n"
                      f"[org/gnome/shell/extensions/stowage]\nopen-position='center'") as s:
             sample_history(s)
             s.app("writer")
@@ -398,8 +430,6 @@ def main():
         parser.error(f"unknown: {', '.join(unknown)}")
     if args.shots:
         shots(args.shots.resolve())
-        if not args.tests:
-            return 0
     failed = []
     for name in args.tests or TESTS:
         function, dconf, options = TESTS[name]
