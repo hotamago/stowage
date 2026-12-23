@@ -1,0 +1,40 @@
+import type Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import type GLib from 'gi://GLib';
+import St from 'gi://St';
+
+/** Upload RGBA pixels as a texture. */
+export function pictureContent(rgba: GLib.Bytes, width: number, height: number): Clutter.Content {
+    const content = St.ImageContent.new_with_preferred_size(width, height) as St.ImageContent;
+    const context = global.stage.context.get_backend().get_cogl_context();
+    content.set_bytes(context, rgba, Cogl.PixelFormat.RGBA_8888, width, height, width * 4);
+    return content;
+}
+
+/** Row pictures by entry id; the ones not used for the longest time go first. */
+export class TileCache {
+    private readonly tiles = new Map<number, Clutter.Content | null>();
+
+    /** Undefined: not loaded. Null: there is no picture. */
+    get(id: number): Clutter.Content | null | undefined {
+        const tile = this.tiles.get(id);
+        if (tile !== undefined) {
+            this.tiles.delete(id);
+            this.tiles.set(id, tile);
+        }
+        return tile;
+    }
+
+    set(id: number, tile: Clutter.Content | null): void {
+        this.tiles.set(id, tile);
+        for (const old of this.tiles.keys()) {
+            if (this.tiles.size <= 48)
+                break;
+            this.tiles.delete(old);
+        }
+    }
+
+    clear(): void {
+        this.tiles.clear();
+    }
+}

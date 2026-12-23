@@ -132,7 +132,9 @@ impl BodyWriter {
             return Err(BodyError::TooLarge);
         }
         let mut bytes = Vec::with_capacity(self.size as usize);
-        file.reopen().and_then(|f| f.take(before).read_to_end(&mut bytes)).map_err(|_| BodyError::TooLarge)?;
+        file.reopen()
+            .and_then(|f| f.take(before).read_to_end(&mut bytes))
+            .map_err(|_| BodyError::TooLarge)?;
         if bytes.len() as u64 != before {
             return Err(BodyError::TooLarge);
         }

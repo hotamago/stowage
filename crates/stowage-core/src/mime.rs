@@ -78,7 +78,10 @@ pub fn choose(offered: &[String], app_id: &str, config: &Config) -> Result<Vec<W
     }
     // Office apps offer a picture of the copied text as well: text wins.
     if let Some(text) = find(offered, &TEXT) {
-        return Ok([Some(want(text, Role::Text)), html.map(|h| want(h, Role::Html))].into_iter().flatten().collect());
+        return Ok([Some(want(text, Role::Text)), html.map(|h| want(h, Role::Html))]
+            .into_iter()
+            .flatten()
+            .collect());
     }
     if let Some(image) = find(offered, &IMAGE).filter(|_| config.images) {
         return Ok(vec![want(image, Role::Image)]);
@@ -103,7 +106,10 @@ mod tests {
     fn secrets_and_excluded_apps_are_never_read() {
         assert_eq!(pick(&["text/plain", "x-kde-passwordManagerHint"]), Err(Skip::Secret));
         let config = Config { excluded_apps: vec!["org.keepassxc.keepassxc".into()], ..Config::default() };
-        assert_eq!(pick_with(&["text/plain"], "org.keepassxc.KeePassXC.desktop", &config), Err(Skip::ExcludedApp));
+        assert_eq!(
+            pick_with(&["text/plain"], "org.keepassxc.KeePassXC.desktop", &config),
+            Err(Skip::ExcludedApp)
+        );
         assert!(pick_with(&["text/plain"], "org.gnome.TextEditor.desktop", &config).is_ok());
     }
 
@@ -114,7 +120,10 @@ mod tests {
             ["text/plain;charset=utf-8", "text/html"]
         );
         assert_eq!(pick(&["text/html", "image/jpeg", "image/png"]).unwrap(), ["image/png"]);
-        assert_eq!(pick(&["x-special/gnome-copied-files", "text/uri-list", "text/plain"]).unwrap(), ["text/uri-list"]);
+        assert_eq!(
+            pick(&["x-special/gnome-copied-files", "text/uri-list", "text/plain"]).unwrap(),
+            ["text/uri-list"]
+        );
         assert_eq!(pick(&["application/x-color"]), Err(Skip::Unsupported));
         let config = Config { images: false, rich_text: false, ..Config::default() };
         assert_eq!(pick_with(&["image/png"], "", &config), Err(Skip::Unsupported));

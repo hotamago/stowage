@@ -34,7 +34,8 @@ pub fn render<R: BufRead + Seek>(source: R, info: &Info, max: (u32, u32)) -> Opt
         return None;
     }
     let image = reader(source)?.decode().ok()?;
-    let small = if image.width() > max.0 || image.height() > max.1 { image.thumbnail(max.0, max.1) } else { image };
+    let small =
+        if image.width() > max.0 || image.height() > max.1 { image.thumbnail(max.0, max.1) } else { image };
     Some(small.into_rgba8())
 }
 
@@ -55,7 +56,13 @@ pub fn cover(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
     let scale = (f64::from(width) / w).max(f64::from(height) / h);
     let cut = |have: f64, want: u32| (f64::from(want) / scale).clamp(1.0, have);
     let (cw, ch) = (cut(w, width), cut(h, height));
-    let part = image::imageops::crop_imm(image, ((w - cw) / 2.0) as u32, ((h - ch) / 2.0) as u32, cw as u32, ch as u32);
+    let part = image::imageops::crop_imm(
+        image,
+        ((w - cw) / 2.0) as u32,
+        ((h - ch) / 2.0) as u32,
+        cw as u32,
+        ch as u32,
+    );
     image::imageops::resize(&part.to_image(), width, height, image::imageops::FilterType::Triangle)
 }
 

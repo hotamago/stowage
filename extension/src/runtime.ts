@@ -1,0 +1,135 @@
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
+
+import type {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {ClipboardWatcher} from './clipboard/watcher.ts';
+import {Paster} from './clipboard/paster.ts';
+import {guard, reportError} from './core/guard.ts';
+import {setDebugLogging} from './core/log.ts';
+import {Scope} from './core/scope.ts';
+import {Settings} from './core/settings.ts';
+import type {Item} from './lib/item.ts';
+import {SETTINGS, type SettingKey} from './lib/settingsSpec.ts';
+import {ServiceClient, ServiceError} from './service/client.ts';
+import {Indicator} from './ui/indicator.ts';
+import {HistoryView} from './ui/view.ts';
+
+/** Everything between enable() and disable(). */
+export class Runtime {
+    private readonly scope = new Scope('runtime');
+    private readonly settings: Settings;
+    private readonly service: ServiceClient;
+    private readonly watcher: ClipboardWatcher;
+    private readonly paster: Paster;
+    private readonly indicator: Indicator;
+    private readonly view: HistoryView;
+
+    constructor(extension: Extension) {
+        this.settings = new Settings(extension.getSettings());
+        setDebugLogging(this.settings.get('debug-logging'));
+
+        this.indicator = Indicator.create(this.scope);
+        this.service = new ServiceClient(this.scope, () => this.settings.forService(), {
+            ready: () => this.watcher.resync(),
+            changed: () => this.view.changed(),
+            link: () => this.showState(),
+        });
+        this.watcher = new ClipboardWatcher(this.scope, this.service, () => !this.isPrivate());
+        this.paster = new Paster(this.scope);
+        this.view = HistoryView.create(this.scope, this.service, {
+            choose: (item, rich) => this.choose(item, rich),
+            clearClipboard: () => this.watcher.put('text/plain;charset=utf-8', new GLib.Bytes(new Uint8Array())),
+            settings: () => {
+                this.close();
+                extension.openPreferences();
+            },
+            setPrivate: on => this.settings.setBoolean('private-mode', on),
+            isPrivate: () => this.isPrivate(),
+            confirmClear: () => this.settings.get('confirm-clear'),
+            close: () => this.close(),
+        });
+        const menu = this.indicator.popup;
+        menu.box.add_child(this.view);
+        this.scope.connect(menu, 'open-state-changed', (_m: unknown, open: boolean) => {
+            if (open) {
+                this.view.activate();
+                this.scope.idle('focus', () => this.view.focus());
+                if (this.service.link !== 'ready')
+                    this.service.connect();
+            }
+        });
+        this.scope.connect(menu, 'menu-closed', () => this.view.deactivate());
+
+        this.indicator.container.visible = this.settings.get('show-indicator');
+        Main.panel.addToStatusArea(extension.uuid, this.indicator);
+        this.bindKey('toggle-menu', () => this.toggle());
+        this.bindKey('toggle-private-mode', () => this.settings.setBoolean('private-mode', !this.isPrivate()));
+        this.settings.watch(this.scope, keys => this.settingsChanged(keys));
+        this.showState();
+    }
+
+    destroy(): void {
+        this.scope.destroy();
+    }
+
+    private isPrivate(): boolean {
+        return this.settings.get('private-mode');
+    }
+
+    private bindKey(name: 'toggle-menu' | 'toggle-private-mode', run: () => void): void {
+        Main.wm.addKeybinding(name, this.settings.gsettings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP, guard(name, run));
+        this.scope.add(() => Main.wm.removeKeybinding(name));
+    }
+
+    private settingsChanged(keys: ReadonlySet<SettingKey>): void {
+        setDebugLogging(this.settings.get('debug-logging'));
+        if (keys.has('show-indicator'))
+            this.indicator.container.visible = this.settings.get('show-indicator');
+        if (keys.has('private-mode'))
+            this.showState();
+        if ([...keys].some(key => 'service' in SETTINGS[key]))
+            this.service.connect();
+    }
+
+    private showState(): void {
+        // The service reports its state while this object is still being built.
+        if (!this.view)
+            return;
+        const {link} = this.service;
+        this.indicator.setState(this.isPrivate(), link === 'missing' || link === 'stalled');
+        this.view.refresh();
+    }
+
+    private toggle(): void {
+        if (this.indicator.popup.isOpen)
+            this.close();
+        else
+            this.indicator.openAt(this.settings.get('open-position'));
+    }
+
+    private close(): void {
+        this.indicator.popup.close(BoxPointer.PopupAnimation.FULL);
+    }
+
+    private choose(item: Item, rich: boolean): void {
+        const paste = this.settings.get('paste-on-select');
+        this.close();
+        this.service.open(item.id, rich && item.rich).then(({mime, bytes}) => {
+            if (this.scope.destroyed)
+                return;
+            this.watcher.put(mime, bytes);
+            if (paste)
+                this.paster.paste(item.kind);
+        }).catch((e: unknown) => {
+            if (e instanceof ServiceError && e.reason === 'cancelled')
+                return;
+            reportError('choose', e);
+            Main.notify('Stowage', (e as Error).message);
+        });
+    }
+}

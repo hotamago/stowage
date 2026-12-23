@@ -15,7 +15,7 @@ interface name (`Stowage2`).
 
 The shell reads the clipboard; the service decides what is worth reading.
 
-1. `BeginCapture(as mimetypes, s app_id, s app_name, b resync) → (t capture, s verdict, as wanted, ah pipes)`
+1. `BeginCapture(as mimetypes, s app_id, b resync) → (t capture, s verdict, as wanted, ah pipes)`
    - `verdict` is `take`, or why nothing is read: `secret`, `excluded`, `unsupported`. Then `capture` is 0 and the
      lists are empty.
    - `pipes[i]` is the write end of a pipe for `wanted[i]`. The caller streams the format into it and closes it.

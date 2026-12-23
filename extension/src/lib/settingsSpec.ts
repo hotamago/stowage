@@ -92,7 +92,9 @@ export function serviceConfig(get: <K extends SettingKey>(key: K) => SettingValu
     for (const key of SETTING_KEYS) {
         const {service}: Base = SETTINGS[key];
         if (service) {
-            const value = get(key);
+            const value: number | boolean | string | string[] = get(key);
+            if (typeof value === 'string')
+                throw new Error(`${key} has no service type`);
             out[service.key] = [service.type, typeof value === 'number' ? value * (service.factor ?? 1) : value];
         }
     }

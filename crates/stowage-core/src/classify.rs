@@ -13,7 +13,10 @@ pub fn kind_of_text(head: &str, complete: bool) -> Kind {
         return if complete && is_color(text) { Kind::Color } else { Kind::Text };
     }
     let lower = text.get(..12).unwrap_or(text).to_ascii_lowercase();
-    if ["http://", "https://", "ftp://", "mailto:"].iter().any(|p| lower.starts_with(p) && text.len() > p.len() + 2) {
+    if ["http://", "https://", "ftp://", "mailto:"]
+        .iter()
+        .any(|p| lower.starts_with(p) && text.len() > p.len() + 2)
+    {
         Kind::Link
     } else if is_color(text) {
         Kind::Color
@@ -32,7 +35,9 @@ fn is_color(text: &str) -> bool {
         && function.and_then(|args| args.strip_suffix(')')).is_some_and(|args| {
             let parts = args.split([',', ' ', '/']).filter(|p| !p.is_empty()).collect::<Vec<_>>();
             matches!(parts.len(), 3 | 4)
-                && parts.iter().all(|p| p.trim_end_matches("deg").trim_end_matches('%').parse::<f32>().is_ok())
+                && parts
+                    .iter()
+                    .all(|p| p.trim_end_matches("deg").trim_end_matches('%').parse::<f32>().is_ok())
         })
 }
 
@@ -46,7 +51,9 @@ pub fn preview(text: &str) -> String {
             gap = !out.is_empty();
             continue;
         }
-        if c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}') {
+        if c.is_control()
+            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+        {
             continue;
         }
         if std::mem::take(&mut gap) {
@@ -69,23 +76,33 @@ pub fn html_to_text(html: &str) -> String {
     while let Some(open) = rest.find('<') {
         out.push_str(&rest[..open]);
         let tag = &rest[open..];
-        let name: String = tag[1..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+        let name: String = tag[1..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_ascii_lowercase();
         // The content of these is not text.
         let end = if matches!(name.as_str(), "style" | "script" | "title") {
-            tag.to_ascii_lowercase().find(&format!("</{name}")).map(|i| i + tag[i..].find('>').unwrap_or(tag.len() - i - 1))
+            tag.to_ascii_lowercase()
+                .find(&format!("</{name}"))
+                .map(|i| i + tag[i..].find('>').unwrap_or(tag.len() - i - 1))
         } else if tag.starts_with("<!--") {
             tag.find("-->").map(|i| i + 2)
         } else {
             tag.find('>')
         };
-        if !matches!(name.as_str(), "b" | "i" | "u" | "a" | "em" | "strong" | "span" | "code" | "font" | "sub" | "sup" | "")
-        {
+        if !matches!(
+            name.as_str(),
+            "b" | "i" | "u" | "a" | "em" | "strong" | "span" | "code" | "font" | "sub" | "sup" | ""
+        ) {
             out.push('\n');
         }
         rest = end.map_or("", |e| &tag[e + 1..]);
     }
     out.push_str(rest);
-    for (entity, c) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")] {
+    for (entity, c) in
+        [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")]
+    {
         if out.contains(entity) {
             out = out.replace(entity, c);
         }
@@ -111,8 +128,11 @@ pub fn files_preview(paths: &[String]) -> String {
     match paths {
         [one] => preview(one),
         many => {
-            let names: Vec<&str> =
-                many.iter().map(|p| p.trim_end_matches('/').rsplit('/').next().unwrap_or(p)).take(20).collect();
+            let names: Vec<&str> = many
+                .iter()
+                .map(|p| p.trim_end_matches('/').rsplit('/').next().unwrap_or(p))
+                .take(20)
+                .collect();
             preview(&names.join(", "))
         }
     }
@@ -158,7 +178,8 @@ mod tests {
 
     #[test]
     fn lists_files() {
-        let paths = uri_list("# c\r\nfile:///home/a/T%C3%A0i%20li%E1%BB%87u.pdf\r\nfile://host/x\r\nsftp://h/y\r\n");
+        let paths =
+            uri_list("# c\r\nfile:///home/a/T%C3%A0i%20li%E1%BB%87u.pdf\r\nfile://host/x\r\nsftp://h/y\r\n");
         assert_eq!(paths, ["/home/a/Tài liệu.pdf", "/x", "sftp://h/y"]);
         assert_eq!(files_preview(&paths[..1]), "/home/a/Tài liệu.pdf");
         assert_eq!(files_preview(&paths), "Tài liệu.pdf, x, y");

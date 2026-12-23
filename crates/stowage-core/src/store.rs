@@ -2,14 +2,14 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, params, params_from_iter, types::Value};
 
-use crate::body::{Body, Content, Data};
+use crate::body::{Body, Content, Data, HEAD_MAX, INLINE_MAX, MEMORY_MAX};
 use crate::classify::{self, PREVIEW_CHARS};
 use crate::mime::Role;
 use crate::{Config, Kind, fold, picture};
@@ -68,9 +68,12 @@ pub enum StoreError {
 impl From<rusqlite::Error> for StoreError {
     fn from(e: rusqlite::Error) -> Self {
         match e.sqlite_error_code() {
-            Some(ErrorCode::DiskFull | ErrorCode::ReadOnly | ErrorCode::CannotOpen | ErrorCode::SystemIoFailure) => {
-                StoreError::Unwritable
-            }
+            Some(
+                ErrorCode::DiskFull
+                | ErrorCode::ReadOnly
+                | ErrorCode::CannotOpen
+                | ErrorCode::SystemIoFailure,
+            ) => StoreError::Unwritable,
             Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => StoreError::Corrupt,
             _ if matches!(e, rusqlite::Error::QueryReturnedNoRows) => StoreError::NotFound,
             _ => StoreError::Sql(e),
@@ -114,7 +117,8 @@ impl NewEntry {
             Role::Image => {
                 let info = picture::probe(body.open().ok()?)?;
                 (width, height) = (info.width, info.height);
-                thumb = picture::render(body.open().ok()?, &info, picture::THUMB).and_then(|t| picture::to_png(&t));
+                thumb = picture::render(body.open().ok()?, &info, picture::THUMB)
+                    .and_then(|t| picture::to_png(&t));
                 let format = mime.rsplit(['/', '-']).next().unwrap_or("image").to_uppercase();
                 (Kind::Image, format!("{width} × {height} {format}"), String::new())
             }
@@ -126,7 +130,9 @@ impl NewEntry {
                 let text = classify::html_to_text(&head);
                 (Kind::Text, classify::preview(&text), text)
             }
-            Role::Text => (classify::kind_of_text(&head, body.head_complete()), classify::preview(&head), head),
+            Role::Text => {
+                (classify::kind_of_text(&head, body.head_complete()), classify::preview(&head), head)
+            }
         };
         if preview.is_empty() {
             return None;
@@ -232,6 +238,20 @@ impl Store {
 
     /// Open or create `dir/history.db`. Fails with `Corrupt` when it is damaged.
     pub fn open(dir: &Path) -> Result<Self> {
+        let store = Self::connect(dir)?;
+        store.sweep_blobs()?;
+        Ok(store)
+    }
+
+    /// Start over next to a damaged database, keeping what can be read from it.
+    pub fn rebuild(dir: &Path, damaged: &Path) -> Result<(Self, u32)> {
+        let mut store = Self::connect(dir)?;
+        let saved = store.salvage(damaged);
+        store.sweep_blobs()?;
+        Ok((store, saved))
+    }
+
+    fn connect(dir: &Path) -> Result<Self> {
         private_dir(dir)?;
         let blobs = dir.join("blobs");
         private_dir(&blobs)?;
@@ -243,7 +263,6 @@ impl Store {
         db.busy_timeout(Duration::from_secs(5))?;
         let store = Self { db, blobs: Some(blobs) };
         store.prepare()?;
-        store.sweep_blobs()?;
         Ok(store)
     }
 
@@ -264,7 +283,9 @@ impl Store {
         }
         let version: i64 = self.db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         match version {
-            0 => self.db.execute_batch(&format!("BEGIN;{SCHEMA}PRAGMA user_version={SCHEMA_VERSION};COMMIT;"))?,
+            0 => self
+                .db
+                .execute_batch(&format!("BEGIN;{SCHEMA}PRAGMA user_version={SCHEMA_VERSION};COMMIT;"))?,
             SCHEMA_VERSION => {}
             // Written by a newer release: do not guess.
             _ => return Err(StoreError::Corrupt),
@@ -292,7 +313,7 @@ impl Store {
     }
 
     /// Returns the id and whether the entry is new.
-    pub fn add(&mut self, entry: NewEntry, mode: Mode, now: i64) -> Result<(u64, bool)> {
+    pub fn add(&mut self, entry: &NewEntry, mode: Mode, now: i64) -> Result<(u64, bool)> {
         let digest = entry.digest();
         let known: Option<(i64, bool)> = self
             .db
@@ -306,7 +327,10 @@ impl Store {
             (Some((id, true)), Mode::Fresh) => self.wipe(&[id])?,
             (Some((id, false)), Mode::Fresh) => {
                 let used = self.next_use(now)?;
-                self.db.execute("UPDATE entries SET used_at=?, app=? WHERE id=?", params![used, entry.app, id])?;
+                self.db.execute(
+                    "UPDATE entries SET used_at=?, app=? WHERE id=?",
+                    params![used, entry.app, id],
+                )?;
                 self.refresh_formats(id, entry)?;
                 return Ok((id as u64, false));
             }
@@ -317,13 +341,12 @@ impl Store {
     }
 
     /// The same text copied from another app may bring its formatting along.
-    fn refresh_formats(&mut self, id: i64, entry: NewEntry) -> Result<()> {
-        let extra: Vec<_> = entry.parts.into_iter().skip(1).collect();
+    fn refresh_formats(&mut self, id: i64, entry: &NewEntry) -> Result<()> {
+        let extra = &entry.parts[1..];
         if extra.is_empty() {
             return Ok(());
         }
-        let roles: Vec<&str> = extra.iter().map(|p| p.0.as_str()).collect();
-        for role in roles {
+        for role in extra.iter().map(|p| p.0.as_str()) {
             let old: Option<String> = self
                 .db
                 .query_row("SELECT blob FROM parts WHERE entry=? AND role=?", params![id, role], |r| r.get(0))
@@ -335,47 +358,71 @@ impl Store {
         for part in extra {
             Self::insert_part(&self.db, self.blobs.as_deref(), id, part)?;
         }
-        self.db.execute("UPDATE entries SET size=(SELECT sum(size) FROM parts WHERE entry=?1) WHERE id=?1", [id])?;
+        self.db.execute(
+            "UPDATE entries SET size=(SELECT sum(size) FROM parts WHERE entry=?1) WHERE id=?1",
+            [id],
+        )?;
         Ok(())
     }
 
-    fn insert(&mut self, entry: NewEntry, digest: &[u8], used_at: i64, pinned: bool) -> Result<u64> {
-        let size = entry.size();
+    fn insert(&mut self, entry: &NewEntry, digest: &[u8], used_at: i64, pinned: bool) -> Result<u64> {
         let tx = self.db.transaction()?;
-        tx.execute(
-            "INSERT INTO entries(digest,kind,preview,search,app,pinned,created_at,used_at,size,width,height)
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?7,?8,?9,?10)",
-            params![
-                digest, entry.kind.as_str(), entry.preview, entry.search, entry.app, pinned, used_at, size as i64,
-                entry.width, entry.height
-            ],
-        )?;
-        let id = tx.last_insert_rowid();
-        for part in entry.parts {
-            Self::insert_part(&tx, self.blobs.as_deref(), id, part)?;
-        }
-        if let Some(png) = entry.thumb {
-            tx.execute("INSERT INTO thumbs(entry,png) VALUES(?,?)", params![id, png])?;
-        }
+        let id = Self::write(&tx, self.blobs.as_deref(), entry, digest, used_at, pinned)?;
         tx.commit()?;
         Ok(id as u64)
     }
 
-    fn insert_part(db: &Connection, blobs: Option<&Path>, id: i64, (role, mime, body): (Role, String, Body)) -> Result<()> {
-        let (data, blob) = match (body.data, blobs) {
-            (Data::Memory(bytes), Some(dir)) if bytes.len() > crate::body::INLINE_MAX => {
-                // Received while the disk was full.
+    fn write(
+        db: &Connection,
+        blobs: Option<&Path>,
+        entry: &NewEntry,
+        digest: &[u8],
+        used_at: i64,
+        pinned: bool,
+    ) -> Result<i64> {
+        db.execute(
+            "INSERT INTO entries(digest,kind,preview,search,app,pinned,created_at,used_at,size,width,height)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?7,?8,?9,?10)",
+            params![
+                digest,
+                entry.kind.as_str(),
+                entry.preview,
+                entry.search,
+                entry.app,
+                pinned,
+                used_at,
+                entry.size() as i64,
+                entry.width,
+                entry.height
+            ],
+        )?;
+        let id = db.last_insert_rowid();
+        for part in &entry.parts {
+            Self::insert_part(db, blobs, id, part)?;
+        }
+        if let Some(png) = &entry.thumb {
+            db.execute("INSERT INTO thumbs(entry,png) VALUES(?,?)", params![id, png])?;
+        }
+        Ok(id)
+    }
+
+    fn insert_part(
+        db: &Connection,
+        blobs: Option<&Path>,
+        id: i64,
+        (role, mime, body): &(Role, String, Body),
+    ) -> Result<()> {
+        let (data, blob) = match (&body.data, blobs) {
+            // Received while the disk was full.
+            (Data::Memory(bytes), Some(dir)) if bytes.len() > INLINE_MAX => {
                 let mut file = tempfile::NamedTempFile::with_prefix_in(".part-", dir)?;
-                std::io::Write::write_all(&mut file, &bytes)?;
-                (None, Some(Self::keep(file, dir, &body.hash)?))
+                file.write_all(bytes)?;
+                (None, Some(Self::keep(&file, dir, &body.hash)?))
             }
-            (Data::Memory(bytes), _) => (Some(bytes), None),
+            (Data::Memory(bytes), _) => (Some(bytes.clone()), None),
             (Data::File(file), Some(dir)) => (None, Some(Self::keep(file, dir, &body.hash)?)),
-            (Data::File(file), None) => {
-                let mut bytes = Vec::new();
-                file.reopen()?.read_to_end(&mut bytes)?;
-                (Some(bytes), None)
-            }
+            (Data::File(_), None) if body.size > MEMORY_MAX as u64 => return Err(StoreError::Unwritable),
+            (Data::File(file), None) => (Some(fs::read(file.path())?), None),
         };
         db.execute(
             "INSERT INTO parts(entry,role,mime,size,data,blob) VALUES(?,?,?,?,?,?)",
@@ -384,41 +431,62 @@ impl Store {
         Ok(())
     }
 
-    fn keep(file: tempfile::NamedTempFile, dir: &Path, hash: &blake3::Hash) -> Result<String> {
+    /// Give a received file its final name. The temporary name goes away with `file`,
+    /// so a failed insert leaves `file` usable.
+    fn keep(file: &tempfile::NamedTempFile, dir: &Path, hash: &blake3::Hash) -> Result<String> {
         let name = hash.to_hex().to_string();
         file.as_file().sync_data()?;
-        file.persist(dir.join(&name)).map_err(|e| e.error)?;
-        Ok(name)
+        match fs::hard_link(file.path(), dir.join(&name)) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(e.into()),
+            _ => Ok(name),
+        }
     }
 
     /// Store an entry of another clipboard manager once. Entries the user
     /// changed or deleted here afterwards stay as they are.
-    pub fn import(&mut self, entry: NewEntry, pinned: bool, used_at: i64) -> Result<bool> {
+    pub fn import(&mut self, entry: &NewEntry, pinned: bool, used_at: i64) -> Result<bool> {
         let digest = entry.digest();
-        if self.db.execute("INSERT OR IGNORE INTO imports(digest) VALUES(?)", [&digest])? == 0 {
+        // One transaction: an entry that could not be stored (disk full) is not
+        // remembered as imported, so the next import tries it again.
+        let tx = self.db.transaction()?;
+        if tx.execute("INSERT OR IGNORE INTO imports(digest) VALUES(?)", [&digest])? == 0 {
             return Ok(false);
         }
         let known: Option<i64> =
-            self.db.query_row("SELECT id FROM entries WHERE digest=?", [&digest], |r| r.get(0)).optional()?;
+            tx.query_row("SELECT id FROM entries WHERE digest=?", [&digest], |r| r.get(0)).optional()?;
+        let added = known.is_none();
         match known {
             Some(id) => {
-                self.db.execute(
+                tx.execute(
                     "UPDATE entries SET pinned=(pinned OR ?), trashed_at=NULL WHERE id=?",
                     params![pinned, id],
                 )?;
-                Ok(false)
             }
-            None => self.insert(entry, &digest, used_at, pinned).map(|_| true),
+            None => {
+                Self::write(&tx, self.blobs.as_deref(), entry, &digest, used_at, pinned)?;
+            }
         }
+        tx.commit()?;
+        Ok(added)
     }
 
-    pub fn list(&self, query: &str, filter: Filter, config: &Config, offset: u32, limit: u32) -> Result<(u32, Vec<Item>)> {
+    pub fn list(
+        &self,
+        query: &str,
+        filter: Filter,
+        config: &Config,
+        offset: u32,
+        limit: u32,
+    ) -> Result<(u32, Vec<Item>)> {
         let terms = fold::terms(query);
         let mut filters = format!("trashed_at IS NULL AND {}", filter.sql());
         terms.iter().for_each(|_| filters.push_str(" AND instr(search,?)>0"));
         let mut args: Vec<Value> = terms.iter().map(|t| Value::from(t.clone())).collect();
-        let total =
-            self.db.query_row(&format!("SELECT count(*) FROM entries WHERE {filters}"), params_from_iter(&args), |r| r.get(0))?;
+        let total = self.db.query_row(
+            &format!("SELECT count(*) FROM entries WHERE {filters}"),
+            params_from_iter(&args),
+            |r| r.get(0),
+        )?;
         let order = if config.pinned_first { "pinned DESC, used_at DESC" } else { "used_at DESC" };
         args.extend([Value::from(i64::from(limit)), Value::from(i64::from(offset))]);
         let mut statement = self.db.prepare_cached(&format!(
@@ -442,7 +510,7 @@ impl Store {
         if item.preview.chars().count() < 80 || terms.iter().any(|t| shown.contains(t.as_str())) {
             return;
         }
-        if let Ok((text, _)) = self.text(item.id, crate::body::HEAD_MAX)
+        if let Ok((text, _)) = self.text(item.id, HEAD_MAX)
             && let Some(cut) = fold::excerpt(&text, terms, 80, PREVIEW_CHARS)
         {
             item.preview = format!("…{}", classify::preview(&cut));
@@ -543,7 +611,10 @@ impl Store {
 
     pub fn trash_all(&mut self, pinned_too: bool, now: i64) -> Result<u32> {
         self.purge(i64::MAX)?;
-        Ok(self.db.execute("UPDATE entries SET trashed_at=? WHERE (?2 OR NOT pinned)", params![now, pinned_too])? as u32)
+        Ok(self
+            .db
+            .execute("UPDATE entries SET trashed_at=? WHERE (?2 OR NOT pinned)", params![now, pinned_too])?
+            as u32)
     }
 
     pub fn restore(&mut self) -> Result<u32> {
@@ -565,7 +636,10 @@ impl Store {
         )?;
         if config.expire_days > 0 {
             let oldest = now - i64::from(config.expire_days) * 86_400_000;
-            ids.extend(self.ids("SELECT id FROM entries WHERE NOT pinned AND trashed_at IS NULL AND used_at<?", [oldest])?);
+            ids.extend(self.ids(
+                "SELECT id FROM entries WHERE NOT pinned AND trashed_at IS NULL AND used_at<?",
+                [oldest],
+            )?);
         }
         self.wipe(&ids)?;
         // The newest entry always stays, however large it is.
@@ -593,7 +667,9 @@ impl Store {
         let tx = self.db.transaction()?;
         for id in ids {
             let mut query = tx.prepare_cached("SELECT blob FROM parts WHERE entry=? AND blob IS NOT NULL")?;
-            blobs.extend(query.query_map([id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+            blobs.extend(
+                query.query_map([id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?,
+            );
             tx.execute("DELETE FROM entries WHERE id=?", [id])?;
         }
         tx.commit()?;
@@ -607,7 +683,9 @@ impl Store {
     fn release(&self, blobs: Vec<String>) -> Result<()> {
         let Some(dir) = &self.blobs else { return Ok(()) };
         for name in blobs {
-            let used: bool = self.db.query_row("SELECT EXISTS(SELECT 1 FROM parts WHERE blob=?)", [&name], |r| r.get(0))?;
+            let used: bool =
+                self.db
+                    .query_row("SELECT EXISTS(SELECT 1 FROM parts WHERE blob=?)", [&name], |r| r.get(0))?;
             if !used {
                 let _ = fs::remove_file(dir.join(name));
             }
@@ -624,9 +702,11 @@ impl Store {
     }
 
     pub fn exists(&self, id: u64) -> Result<bool> {
-        Ok(self.db.query_row("SELECT EXISTS(SELECT 1 FROM entries WHERE id=? AND trashed_at IS NULL)", [id as i64], |r| {
-            r.get(0)
-        })?)
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM entries WHERE id=? AND trashed_at IS NULL)",
+            [id as i64],
+            |r| r.get(0),
+        )?)
     }
 
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
@@ -634,16 +714,25 @@ impl Store {
     }
 
     pub fn set_meta(&mut self, key: &str, value: &str) -> Result<()> {
-        self.db.execute("INSERT INTO meta VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2", [key, value])?;
+        self.db.execute(
+            "INSERT INTO meta VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=?2",
+            [key, value],
+        )?;
         Ok(())
     }
 
     /// Move whatever is still readable from a damaged database into this one.
-    pub fn salvage(&mut self, damaged: &Path) -> u32 {
-        let Ok(old) = Connection::open_with_flags(damaged, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE) else { return 0 };
+    fn salvage(&mut self, damaged: &Path) -> u32 {
+        let Ok(old) = Connection::open_with_flags(damaged, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
+        else {
+            return 0;
+        };
         let mut ids = Vec::new();
         // Read through the table and through the index: one of them may be intact.
-        for sql in ["SELECT id FROM entries ORDER BY id", "SELECT id FROM entries INDEXED BY entries_used ORDER BY used_at"] {
+        for sql in [
+            "SELECT id FROM entries ORDER BY id",
+            "SELECT id FROM entries INDEXED BY entries_used ORDER BY used_at",
+        ] {
             if let Ok(mut query) = old.prepare(sql)
                 && let Ok(rows) = query.query_map([], |r| r.get::<_, i64>(0))
             {
@@ -657,18 +746,22 @@ impl Store {
 
     fn salvage_one(&mut self, old: &Connection, id: i64) -> Result<()> {
         let columns = "digest,kind,preview,search,app,pinned,created_at,used_at,size,width,height,trashed_at";
-        let entry: Vec<Value> = old.query_row(&format!("SELECT {columns} FROM entries WHERE id=?"), [id], |r| {
-            (0..12).map(|i| r.get(i)).collect()
-        })?;
-        let mut query = old.prepare("SELECT role,mime,size,data,blob FROM parts WHERE entry=? ORDER BY id")?;
+        let entry: Vec<Value> =
+            old.query_row(&format!("SELECT {columns} FROM entries WHERE id=?"), [id], |r| {
+                (0..12).map(|i| r.get(i)).collect()
+            })?;
+        let mut query =
+            old.prepare("SELECT role,mime,size,data,blob FROM parts WHERE entry=? ORDER BY id")?;
         let parts: Vec<Vec<Value>> = query
             .query_map([id], |r| (0..5).map(|i| r.get(i)).collect::<rusqlite::Result<Vec<Value>>>())?
             .collect::<rusqlite::Result<_>>()?;
         if parts.is_empty() {
             return Err(StoreError::NotFound);
         }
-        let thumb: Option<Vec<u8>> =
-            old.query_row("SELECT png FROM thumbs WHERE entry=?", [id], |r| r.get(0)).optional().unwrap_or(None);
+        let thumb: Option<Vec<u8>> = old
+            .query_row("SELECT png FROM thumbs WHERE entry=?", [id], |r| r.get(0))
+            .optional()
+            .unwrap_or(None);
         let tx = self.db.transaction()?;
         tx.execute(
             &format!("INSERT INTO entries({columns}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"),
@@ -677,7 +770,10 @@ impl Store {
         let new = tx.last_insert_rowid();
         for part in &parts {
             let args = std::iter::once(Value::from(new)).chain(part.iter().cloned());
-            tx.execute("INSERT INTO parts(entry,role,mime,size,data,blob) VALUES(?,?,?,?,?,?)", params_from_iter(args))?;
+            tx.execute(
+                "INSERT INTO parts(entry,role,mime,size,data,blob) VALUES(?,?,?,?,?,?)",
+                params_from_iter(args),
+            )?;
         }
         if let Some(png) = thumb {
             tx.execute("INSERT INTO thumbs(entry,png) VALUES(?,?)", params![new, png])?;
@@ -689,26 +785,49 @@ impl Store {
     pub fn absorb(&mut self, other: &mut Store) -> Result<u32> {
         let ids = other.ids("SELECT id FROM entries WHERE trashed_at IS NULL ORDER BY used_at", [])?;
         for id in &ids {
-            let (kind, preview, search, app, pinned, used_at, width, height): (String, String, String, String, bool, i64, u32, u32) =
-                other.db.query_row(
-                    "SELECT kind,preview,search,app,pinned,used_at,width,height FROM entries WHERE id=?",
-                    [id],
-                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
-                )?;
+            let (kind, preview, search, app, pinned, used_at, width, height): (
+                String,
+                String,
+                String,
+                String,
+                bool,
+                i64,
+                u32,
+                u32,
+            ) = other.db.query_row(
+                "SELECT kind,preview,search,app,pinned,used_at,width,height FROM entries WHERE id=?",
+                [id],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
+                    ))
+                },
+            )?;
             let mut query = other.db.prepare("SELECT role,mime,data FROM parts WHERE entry=? ORDER BY id")?;
             let parts = query
-                .query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?)))?
+                .query_map([id], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?))
+                })?
                 .collect::<rusqlite::Result<Vec<_>>>()?
                 .into_iter()
                 .filter_map(|(role, mime, data)| {
-                    let role = [Role::Text, Role::Html, Role::Image, Role::Files].into_iter().find(|r| r.as_str() == role)?;
+                    let role = [Role::Text, Role::Html, Role::Image, Role::Files]
+                        .into_iter()
+                        .find(|r| r.as_str() == role)?;
                     Some((role, mime, Body::from_bytes(data)))
                 })
                 .collect();
             let thumb = other.thumb(*id as u64)?;
             let kind = Kind::parse(&kind).unwrap_or(Kind::Text);
             let entry = NewEntry { kind, preview, search, app, parts, width, height, thumb };
-            let (new, _) = self.add(entry, Mode::Fresh, used_at)?;
+            let (new, _) = self.add(&entry, Mode::Fresh, used_at)?;
             if pinned {
                 self.set_pinned(&[new], true)?;
             }
