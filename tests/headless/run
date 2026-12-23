@@ -7,7 +7,7 @@
 
 Needs GNOME Shell 50, gjs, GTK 4, `cargo build --release` and `npm run build` in extension/.
 """
-import argparse, os, re, signal, struct, sys, time, traceback, zlib
+import argparse, os, re, signal, sqlite3, struct, sys, time, traceback, zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -16,9 +16,9 @@ from session import Failure, Session  # noqa: E402
 TESTS = {}
 
 
-def test(dconf="", **options):
+def test(dconf="", needs="/", **options):
     def add(function):
-        TESTS[function.__name__] = (function, dconf, options)
+        TESTS[function.__name__] = (function, dconf, needs, options)
         return function
     return add
 
@@ -289,10 +289,6 @@ def keyboard(s):
     s.wait(lambda: "entry 29" not in s.previews(), "Delete removes")
     s.press("Control_L", "z")
     s.wait(lambda: "entry 29" in s.previews(), "Ctrl+Z restores")
-    s.press("Right")
-    s.wait(lambda: s.ext("r.view.details.visible && r.view.details.text.text !== ''"), "Right shows the details")
-    s.press("Escape")
-    s.wait(lambda: not s.ext("r.view.details.visible"), "back")
     s.type("xyz")
     s.wait(lambda: s.ext("r.view.empty.visible"), "nothing found")
     s.press("Escape")
@@ -305,6 +301,149 @@ def keyboard(s):
     s.open_menu()
     s.press("Control_L", "3")
     s.wait(lambda: s.text_of("writer") == "typedentry 27", "Ctrl+3 pastes the third entry")
+    s.press("F7")
+    s.open_menu()
+    for _ in range(12):
+        s.press("Down")
+    want = s.ext("r.view.list.rows.find(x => x.visible && x.digit.text === '2').item.preview")
+    check(want != "entry 28", "the numbers move along with the list")
+    s.press("Alt_L", "2")
+    s.wait(lambda: s.text_of("writer") == want, "Alt+2 pastes the row with the 2")
+    s.press("F7")
+    s.open_menu()
+    s.eval("[...'entry 17'].forEach(c => __press([C.unicode_to_keysym(c.codePointAt(0))])); __press([C.KEY_Return]); true")
+    s.wait(lambda: s.text_of("writer") != "", "Enter right after typing")
+    equal(s.text_of("writer"), "entry 17", "waits for the answer instead of pasting what was there before")
+
+
+@test()
+def preview(s):
+    """The selected entry is shown in full next to the list, the keys reach into it and back."""
+    s.app("writer")
+    s.cli("add", input="192.0.2.17")
+    s.cli("add", input="".join(f"line {i}\n" for i in range(200)))
+    s.cli("add", "--mime", "image/png", input=png(300, 200, (200, 40, 90)), text=False)
+    def shows():
+        kind, text, picture = s.ext("[r.view.details.item?.kind, r.view.details.text.text, r.view.details.picture.visible]")
+        return [kind, text.count("\n"), picture]
+    s.open_menu()
+    s.wait(lambda: shows() == ["image", 0, True], "the picture")
+    height = s.ext("r.view.list.rowHeight")
+    equal(s.ext("[r.view.details.picture.width, r.view.details.picture.height]"), [300, 200], "small pictures keep their size")
+    s.press("Down")
+    s.wait(lambda: shows() == ["text", 200, False], "the text with its lines")
+    s.press("Right")
+    s.press("Page_Down")
+    check(s.ext("r.view.details.scroll.vadjustment.value") > 100, "the keys scroll the preview")
+    equal(s.ext("r.view.list.selected"), 1, "not the list")
+    s.press("Escape")
+    s.press("Down")
+    s.wait(lambda: shows()[0] == "address", "back in the list")
+    s.press("F1")
+    s.wait(lambda: s.ext("r.view.details.keys.visible"), "F1 lists the shortcuts")
+    s.press("Escape")
+    s.wait(lambda: shows()[0] == "address", "Escape returns to the entry")
+    s.press("Escape")
+    s.set("show-preview", "false")
+    s.open_menu()
+    check(not s.ext("r.view.details.visible"), "switched off")
+    check(s.ext("r.view.list.rowHeight") == height, "the rows keep their height")
+    s.press("Down")
+    s.press("Right")
+    s.wait(lambda: shows()[0] == "text" and not s.ext("r.view.list.visible"), "Right opens it in place of the list")
+    s.press("Left")
+    s.wait(lambda: s.ext("r.view.list.visible && !r.view.details.visible"), "Left goes back")
+    s.press("Right")
+    s.wait(lambda: s.ext("r.view.details.visible"), "again")
+    s.press("Return")
+    s.wait(lambda: s.text_of("writer").startswith("line 0\nline 1\n"), "Enter pastes from there")
+
+
+@test()
+def undo(s):
+    """Deleting asks nothing and can be taken back, step by step, also after the menu was closed."""
+    s.app("writer")
+    for i in range(6):
+        s.cli("add", input=f"entry {i}")
+    s.open_menu()
+    s.press("Down")
+    s.press("Delete")
+    s.wait(lambda: "entry 4" not in s.titles(), "deleted")
+    s.press("Control_L", "Shift_L", "Delete")
+    s.wait(lambda: s.ext("r.view.empty.visible"), "cleared without a question")
+    check("5 entries deleted" in s.ext("r.view.status.text"), "says how many")
+    s.press("Escape")
+    s.open_menu()
+    s.press("Control_L", "z")
+    s.wait(lambda: len(s.titles()) == 5, "the last step back")
+    check(s.ext("r.view.undoButton.visible"), "there is one more")
+    s.point("r.view.undoButton", click=True)
+    s.wait(lambda: len(s.titles()) == 6, "the first one too")
+    equal(s.ext("r.view.pager.get(r.view.list.selected).preview"), "entry 4", "what came back is selected")
+    check(not s.ext("r.view.undoButton.visible"), "nothing left to undo")
+
+
+@test()
+def states(s):
+    """An empty list says why, and what to do."""
+    s.app("writer")
+    says = lambda: s.ext("r.view.empty.visible ? [r.view.emptyTitle.text, r.view.emptyButton.visible] : null")
+    s.press("Super_L", "c")
+    s.wait(lambda: says() == ["The shelf is empty", False], "nothing yet")
+    s.press("Control_L", "Shift_L", "P")
+    s.wait(lambda: says() == ["Private mode", True], "private mode")
+    s.press("Return")
+    check(s.ext("r.settings.get('private-mode')"), "Enter does not end private mode by accident")
+    s.point("r.view.emptyButton", click=True)
+    s.wait(lambda: says() == ["The shelf is empty", False], "the button does")
+    s.cli("add", input="word")
+    s.wait(lambda: s.titles() == ["word"], "shows up while the menu is open")
+    s.press("Tab")
+    s.wait(lambda: says() == ["Nothing here yet", True], "nothing pinned")
+    s.type("wo")
+    s.wait(lambda: says() == ["Nothing found", True], "nothing found among the pinned")
+    s.press("Return")
+    s.wait(lambda: s.titles() == ["word"], "Enter searches everywhere")
+
+
+@test("[org/gnome/desktop/input-sources]\nsources=[('ibus', 'Bamboo'), ('xkb', 'us')]", needs="/usr/share/ibus/component/bamboo.xml")
+def vietnamese(s):
+    """Searching while the input method still holds the word that is being typed."""
+    s.app("writer")
+    for text in ("tiếng Việt có dấu", "tieng khong dau", "khác hẳn"):
+        s.cli("add", input=text)
+    s.wait(lambda: s.eval("Main.inputMethod._currentSource?.id") == "Bamboo", "Bamboo", 20)
+    time.sleep(1)
+    s.open_menu()
+    for key in "khacs":
+        s.type(key)
+    equal(s.ext("r.view.query"), "khác", "what is on the screen")
+    s.wait(lambda: s.titles() == ["khác hẳn"], "found before the word is finished")
+    s.press("Escape")
+    s.wait(lambda: len(s.titles()) == 3, "Escape clears it")
+    for key in "vieejt":
+        s.type(key)
+    s.wait(lambda: s.titles() == ["tiếng Việt có dấu"], "found")
+    s.press("Return")
+    s.wait(lambda: s.text_of("writer") == "tiếng Việt có dấu", "Enter pastes at once")
+
+
+@test("[org/gnome/desktop/interface]\ntext-scaling-factor=1.5", size=(2880, 1800), scale=2)
+def large_and_dense(s):
+    """Scale 2 and large text: everything fits, pictures are sharp."""
+    s.app("writer")
+    for i in range(20):
+        s.cli("add", input=f"entry {i}")
+    s.cli("add", "--mime", "image/png", input=png(3000, 2000, (200, 40, 90)), text=False)
+    s.open_menu()
+    s.wait(lambda: s.ext("r.view.details.picture.visible"), "the picture")
+    got = s.ext("""(() => { const box = r.indicator.menu.box, [x, y] = box.get_transformed_position();
+        const row = r.view.list.rows.find(x => x.visible), text = row.title.get_parent();
+        return {inside: x >= 0 && y >= 0 && x + box.width <= global.stage.width && y + box.height <= global.stage.height,
+            fits: text.get_preferred_height(-1)[1] <= row.height, cut: row.title.clutter_text.get_layout().is_ellipsized(),
+            density: r.view.details.picture.content.get_preferred_size()[1] / r.view.details.picture.width}; })()""")
+    equal([got["inside"], got["fits"], got["cut"]], [True, True, False], "fits")
+    check(got["density"] > 1.9, f"as many pixels as the monitor has: {got['density']:.2f}")
 
 
 @test("[org/gnome/shell/extensions/stowage]\nopen-position='center'")
@@ -380,44 +519,72 @@ def import_legacy(s):
 
 
 def sample_history(s):
-    """Something nice to look at."""
-    for text in (
-        "git log --oneline --graph --all",
-        "Cảm ơn bạn, mình đã nhận được tài liệu và sẽ phản hồi trong hôm nay.",
-        "https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests",
-        "#e01b24",
-        "fn main() {\n    println!(\"hello\");\n}",
-        "Họp lúc 14:00, phòng 3B",
-        "192.0.2.17",
+    """Something of every kind, copied over the last days."""
+    code = """/// Longest side of a thumbnail.
+const SIDE: u32 = 256;
+
+fn fit(width: u32, height: u32) -> (u32, u32) {
+    let scale = SIDE as f64 / width.max(height) as f64;
+    (
+        (width as f64 * scale).round() as u32,
+        (height as f64 * scale).round() as u32,
+    )
+}
+"""
+    minutes = {}
+    add = lambda ago, *args, **data: minutes.setdefault(int(s.cli("add", *args, **data).split("\t")[1]), ago)
+    for ago, text in (
+        (4300, "SELECT id, preview FROM entries WHERE pinned ORDER BY used_at DESC;"),
+        (1700, "Danh sách mang theo:\n- sạc laptop\n- tai nghe\n- sổ tay\n- áo mưa"),
+        (1500, "user.name@example.org"),
+        (190, "git log --oneline --graph --all"),
+        (185, "Cảm ơn bạn, mình đã nhận được tài liệu và sẽ phản hồi trong hôm nay."),
+        (62, "https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests"),
+        (26, "#e01b24"),
+        (25, code),
+        (12, "192.0.2.17:8080"),
+        (300, "Họp lúc 14:00, phòng 3B"),
     ):
-        s.cli("add", input=text)
-        time.sleep(.01)
-    s.cli("add", "--mime", "text/uri-list", input="file:///home/user/Documents/B%C3%A1o%20c%C3%A1o%20qu%C3%BD%204.odt\r\n"
-          "file:///home/user/Pictures/logo.svg\r\n")
-    s.cli("add", "--mime", "image/png", input=gradient(640, 400), text=False)
+        add(ago, input=text)
+    add(4, "--mime", "text/uri-list", input="file:///home/user/Documents/B%C3%A1o%20c%C3%A1o%20qu%C3%BD%204.pdf\r\n")
+    s.cli("add", "--mime", "image/png", input=gradient(1280, 800), text=False)
     s.cli("pin", str(next(i for i, _, p in s.history() if p.startswith("Họp"))))
+    with sqlite3.connect(next((s.dir / "data/stowage").glob("*.db"))) as db:
+        db.executemany("UPDATE entries SET used_at=used_at-? WHERE id=?", [(m * 60000, i) for i, m in minutes.items()])
 
 
 def shots(directory):
     directory.mkdir(parents=True, exist_ok=True)
-    for scheme, value in (("dark", "prefer-dark"), ("light", "prefer-light")):
-        with Session(f"color-scheme='{value}'\naccent-color='blue'\n"
-                     f"[org/gnome/shell/extensions/stowage]\nopen-position='center'") as s:
-            sample_history(s)
-            s.app("writer")
-            s.eval("Main.messageTray.getSources().forEach(x => x.destroy()); true")
-            s.open_menu()
-            s.press("Down")
-            time.sleep(.5)
-            s.screenshot(directory / f"{scheme}.png")
-            s.press("Right")
-            time.sleep(.6)
-            s.screenshot(directory / f"{scheme}-details.png")
-            s.press("Escape")
-            s.type("khong co gi")
-            time.sleep(.5)
-            s.screenshot(directory / f"{scheme}-empty.png")
-            print(f"  {scheme}: {directory}/{scheme}.png", *s.errors(), sep="\n    ")
+    for scheme in ("dark", "light"):
+        for suffix, options in (("", {}), ("-2x", {"size": (2880, 1800), "scale": 2})):
+            with Session(f"color-scheme='prefer-{scheme}'\naccent-color='blue'\n"
+                         f"[org/gnome/shell/extensions/stowage]\nopen-position='center'", **options) as s:
+                shot = lambda name: (time.sleep(.5), s.screenshot(directory / f"{scheme}{suffix}-{name}.png"))
+                s.app("writer")
+                s.eval("Main.messageTray.getSources().forEach(x => x.destroy()); true")
+                s.press("Super_L", "c")
+                shot("empty")
+                s.press("Control_L", "Shift_L", "P")
+                shot("private")
+                s.press("Control_L", "Shift_L", "P")
+                s.press("Escape")
+                sample_history(s)
+                s.open_menu()
+                s.press("Down")
+                shot("image")
+                for name, steps in (("file", 1), ("code", 2), ("color", 1), ("link", 1)):
+                    for _ in range(steps):
+                        s.press("Down")
+                    shot(name)
+                s.press("Delete")
+                shot("undo")
+                s.press("Control_L", "z")
+                s.press("F1")
+                shot("keys")
+                s.press("F1")
+                s.type("tieng khong co")
+                shot("nothing")
+                print(f"  {scheme}{suffix}", *s.errors(), sep="\n    ", flush=True)
 
 
 def main():
@@ -432,7 +599,10 @@ def main():
         shots(args.shots.resolve())
     failed = []
     for name in args.tests or TESTS:
-        function, dconf, options = TESTS[name]
+        function, dconf, needs, options = TESTS[name]
+        if not Path(needs).exists():
+            print(f"skip  {name}: no {needs}", flush=True)
+            continue
         start = time.monotonic()
         try:
             with Session(dconf, **options) as s:

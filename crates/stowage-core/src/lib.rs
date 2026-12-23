@@ -52,6 +52,13 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
     Text,
+    /// Source code, JSON, markup.
+    Code,
+    /// Something for a shell prompt.
+    Command,
+    /// IP address, with or without port or prefix, or a MAC address.
+    Address,
+    Email,
     Link,
     Color,
     Files,
@@ -62,6 +69,10 @@ impl Kind {
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::Text => "text",
+            Kind::Code => "code",
+            Kind::Command => "command",
+            Kind::Address => "address",
+            Kind::Email => "email",
             Kind::Link => "link",
             Kind::Color => "color",
             Kind::Files => "files",
@@ -70,6 +81,7 @@ impl Kind {
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        [Kind::Text, Kind::Link, Kind::Color, Kind::Files, Kind::Image].into_iter().find(|k| k.as_str() == s)
+        use Kind::*;
+        [Text, Code, Command, Address, Email, Link, Color, Files, Image].into_iter().find(|k| k.as_str() == s)
     }
 }

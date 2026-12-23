@@ -17,6 +17,48 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
+msgid "File"
+msgstr ""
+
+msgid "Text"
+msgstr ""
+
+msgid "Code"
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Color"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Image"
+msgstr ""
+
+#, javascript-format
+msgid "%d file"
+msgid_plural "%d files"
+msgstr[0] ""
+msgstr[1] ""
+
+#, javascript-format
+msgid "%d line"
+msgid_plural "%d lines"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Just now"
 msgstr ""
 
@@ -30,6 +72,18 @@ msgstr ""
 
 #, javascript-format
 msgid "%d d ago"
+msgstr ""
+
+#, javascript-format
+msgid "%d min"
+msgstr ""
+
+#, javascript-format
+msgid "%d h"
+msgstr ""
+
+#, javascript-format
+msgid "%d d"
 msgstr ""
 
 msgid "General"
@@ -51,6 +105,12 @@ msgid "Screen center"
 msgstr ""
 
 msgid "Top bar icon"
+msgstr ""
+
+msgid "Show a preview next to the list"
+msgstr ""
+
+msgid "On small screens and when this is off, the right arrow key opens it"
 msgstr ""
 
 msgid "Show the top bar icon"
@@ -107,9 +167,6 @@ msgstr ""
 msgid "Record formatted text"
 msgstr ""
 
-msgid "Ask before clearing the history"
-msgstr ""
-
 msgid "Import"
 msgstr ""
 
@@ -119,13 +176,13 @@ msgstr ""
 msgid "Privacy"
 msgstr ""
 
+msgid "Contents marked as secret by password managers are never recorded."
+msgstr ""
+
 msgid "Private mode"
 msgstr ""
 
 msgid "Toggle Private Mode"
-msgstr ""
-
-msgid "Contents marked as secret by password managers are never recorded."
 msgstr ""
 
 msgid "Advanced"
@@ -176,40 +233,22 @@ msgstr ""
 msgid "Import failed: %s"
 msgstr ""
 
-msgid "Back"
+msgid "Paste"
 msgstr ""
 
-msgid "With formatting"
+msgid "Copy"
 msgstr ""
 
-msgid "Use"
+msgid "Formatted"
 msgstr ""
 
-msgid "Text"
-msgstr ""
-
-msgid "Link"
-msgstr ""
-
-msgid "Color"
-msgstr ""
-
-msgid "Files"
-msgstr ""
-
-msgid "Image"
-msgstr ""
-
-msgid "In the clipboard"
+msgid "Delete"
 msgstr ""
 
 msgid "Pin"
 msgstr ""
 
-msgid "Details"
-msgstr ""
-
-msgid "Delete"
+msgid "In the clipboard"
 msgstr ""
 
 msgid "Unpin"
@@ -230,47 +269,80 @@ msgstr ""
 msgid "Images"
 msgstr ""
 
+msgid "Undo"
+msgstr ""
+
 msgid "Clear history"
+msgstr ""
+
+msgid "Keyboard shortcuts"
 msgstr ""
 
 msgid "Settings"
 msgstr ""
 
-msgid ""
-"The stowage service is not installed.\n"
-"Get it from github.com/hotamago/stowage"
+msgid "One part is missing"
 msgstr ""
 
-msgid ""
-"The stowage service does not answer.\n"
-"Trying again…"
+msgid "Stowage keeps the history in a small service, and it is not installed."
+msgstr ""
+
+msgid "How to install it"
+msgstr ""
+
+msgid "The history does not answer"
+msgstr ""
+
+msgid "Copy and paste keep working. Trying again on its own…"
+msgstr ""
+
+msgid "Try now"
 msgstr ""
 
 msgid "Nothing found"
 msgstr ""
 
-msgid "Private mode is on: nothing is recorded"
+#, javascript-format
+msgid "No entry contains “%s”."
 msgstr ""
 
-msgid "What you copy appears here"
+msgid "Search all entries"
 msgstr ""
 
-msgid "Clear everything that is not pinned?"
+msgid "Nothing here yet"
 msgstr ""
 
-msgid "Cancel"
+msgid "Press Ctrl+P on an entry to keep it for good."
 msgstr ""
 
-msgid "Clear"
+msgid "No entry of this kind."
 msgstr ""
 
-msgid "Deleted"
+msgid "Show all entries"
 msgstr ""
 
-msgid "Undo"
+msgid "Nothing you copy is recorded."
 msgstr ""
+
+msgid "Turn off"
+msgstr ""
+
+msgid "The shelf is empty"
+msgstr ""
+
+msgid "Copy something, and it appears here."
+msgstr ""
+
+#, javascript-format
+msgid "%d entry deleted"
+msgid_plural "%d entries deleted"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Disk full: new entries are kept in memory only"
+msgstr ""
+
+msgid "Private mode: nothing is recorded"
 msgstr ""
 
 #, javascript-format
@@ -278,3 +350,27 @@ msgid "%d entry"
 msgid_plural "%d entries"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Paste with formatting"
+msgstr ""
+
+msgid "Copy with formatting"
+msgstr ""
+
+msgid "Use the entry with that number"
+msgstr ""
+
+msgid "Next filter"
+msgstr ""
+
+msgid "Go to the preview and back"
+msgstr ""
+
+msgid "Pin or unpin"
+msgstr ""
+
+msgid "Clear all but the pinned"
+msgstr ""

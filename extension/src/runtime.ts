@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -18,6 +19,8 @@ import {SETTINGS, type SettingKey} from './lib/settingsSpec.ts';
 import {ServiceClient, ServiceError} from './service/client.ts';
 import {Indicator} from './ui/indicator.ts';
 import {HistoryView} from './ui/view.ts';
+
+const WEBSITE = 'https://github.com/hotamago/stowage#install';
 
 /** Everything between enable() and disable(). */
 export class Runtime {
@@ -51,7 +54,13 @@ export class Runtime {
             },
             setPrivate: on => this.settings.setBoolean('private-mode', on),
             isPrivate: () => this.isPrivate(),
-            confirmClear: () => this.settings.get('confirm-clear'),
+            wantsPreview: () => this.settings.get('show-preview'),
+            pastes: () => this.settings.get('paste-on-select'),
+            retry: () => this.service.connect(),
+            openWebsite: () => {
+                this.close();
+                Gio.AppInfo.launch_default_for_uri_async(WEBSITE, global.create_app_launch_context(0, -1), null, null);
+            },
         });
         const menu = this.indicator.popup;
         menu.box.add_child(this.view);
@@ -108,10 +117,13 @@ export class Runtime {
     }
 
     private toggle(): void {
-        if (this.indicator.popup.isOpen)
+        if (this.indicator.popup.isOpen) {
             this.close();
-        else
+        } else {
+            // The size decides where it fits.
+            this.view.layOut();
             this.indicator.openAt(this.settings.get('open-position'));
+        }
     }
 
     private close(): void {

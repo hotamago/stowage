@@ -1,5 +1,7 @@
 //! What a text is and how it is shown in one or two lines.
 
+use std::net::{IpAddr, SocketAddr};
+
 use percent_encoding::percent_decode_str;
 
 use crate::Kind;
@@ -9,20 +11,240 @@ pub const PREVIEW_CHARS: usize = 300;
 
 pub fn kind_of_text(head: &str, complete: bool) -> Kind {
     let text = head.trim();
-    if !complete || text.is_empty() || text.len() > 4096 || text.contains(char::is_whitespace) {
-        return if complete && is_color(text) { Kind::Color } else { Kind::Text };
+    if text.is_empty() {
+        return Kind::Text;
     }
-    let lower = text.get(..12).unwrap_or(text).to_ascii_lowercase();
-    if ["http://", "https://", "ftp://", "mailto:"]
-        .iter()
-        .any(|p| lower.starts_with(p) && text.len() > p.len() + 2)
+    if complete && text.len() <= 4096 {
+        if is_color(text) {
+            return Kind::Color;
+        }
+        if !text.contains(char::is_whitespace) {
+            let lower = text.get(..12).unwrap_or(text).to_ascii_lowercase();
+            if ["http://", "https://", "ftp://", "mailto:"]
+                .iter()
+                .any(|p| lower.starts_with(p) && text.len() > p.len() + 2)
+            {
+                return Kind::Link;
+            }
+            if is_address(text) {
+                return Kind::Address;
+            }
+            if is_email(text) {
+                return Kind::Email;
+            }
+        }
+        if is_command(text) {
+            return Kind::Command;
+        }
+    }
+    if is_code(text, complete) { Kind::Code } else { Kind::Text }
+}
+
+fn is_address(text: &str) -> bool {
+    let prefixed =
+        |(ip, bits): (&str, &str)| ip.parse::<IpAddr>().is_ok() && bits.parse::<u8>().is_ok_and(|b| b <= 128);
+    let mac = |sep: char| {
+        let parts = text.split(sep);
+        parts.clone().count() == 6
+            && parts.clone().all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    text.len() > 2
+        && (text.parse::<IpAddr>().is_ok()
+            || text.parse::<SocketAddr>().is_ok()
+            || text.split_once('/').is_some_and(prefixed)
+            || text.strip_prefix("localhost:").is_some_and(|port| port.parse::<u16>().is_ok())
+            || mac(':')
+            || mac('-'))
+}
+
+fn is_email(text: &str) -> bool {
+    let word = |s: &str, extra: &str| {
+        !s.is_empty()
+            && !s.starts_with('.')
+            && !s.ends_with('.')
+            && s.chars().all(|c| c.is_alphanumeric() || extra.contains(c))
+    };
+    text.split_once('@')
+        .is_some_and(|(user, host)| word(user, "._%+-") && word(host, ".-") && host.contains('.'))
+}
+
+/// Every line looks like something for a shell prompt.
+fn is_command(text: &str) -> bool {
+    /// Not words of a sentence.
+    const SURE: &[&str] = &[
+        "apt",
+        "apt-get",
+        "aws",
+        "bash",
+        "brew",
+        "bun",
+        "cargo",
+        "cd",
+        "chmod",
+        "chown",
+        "curl",
+        "deno",
+        "dnf",
+        "docker",
+        "dpkg",
+        "ffmpeg",
+        "flatpak",
+        "gcc",
+        "gcloud",
+        "gh",
+        "git",
+        "grep",
+        "gsettings",
+        "helm",
+        "journalctl",
+        "jq",
+        "kubectl",
+        "ls",
+        "mkdir",
+        "mv",
+        "npm",
+        "npx",
+        "pacman",
+        "pip",
+        "pip3",
+        "pnpm",
+        "podman",
+        "psql",
+        "python3",
+        "rm",
+        "rsync",
+        "rustup",
+        "scp",
+        "sed",
+        "snap",
+        "ssh",
+        "sudo",
+        "systemctl",
+        "tar",
+        "terraform",
+        "tmux",
+        "unzip",
+        "uv",
+        "wget",
+        "yarn",
+        "zsh",
+    ];
+    /// Words too: only together with an option, a path or a pipe.
+    const MAYBE: &[&str] = &[
+        "awk", "cat", "code", "cp", "df", "du", "echo", "export", "find", "go", "head", "kill", "ln", "make",
+        "mount", "nano", "node", "perl", "ping", "python", "ruby", "sh", "sort", "source", "tail", "time",
+        "top", "touch", "vim", "watch", "which", "xargs",
+    ];
+    let line = |line: &str| {
+        let bare = line.strip_prefix("$ ").unwrap_or(line);
+        let mut words = bare.split_whitespace();
+        let Some(first) = words.next() else { return true };
+        let shell = |w: &str| {
+            (w.starts_with('-') && w.len() > 1)
+                || w.starts_with(['/', '~', '$', '>'])
+                || w.starts_with("./")
+                || w == "|"
+                || w == "&&"
+        };
+        bare.len() < line.len()
+            || (SURE.contains(&first) && bare.contains(' ') && !bare.ends_with(['.', '?', '!']))
+            || (first.starts_with("./") && first.len() > 2)
+            || (MAYBE.contains(&first) && words.any(shell))
+    };
+    // A command may go on in the next line after a backslash.
+    let joined = text.replace("\\\n", " ");
+    joined.lines().count() <= 20 && joined.lines().all(|l| line(l.trim()))
+}
+
+fn is_code(text: &str, complete: bool) -> bool {
+    if complete
+        && text.starts_with(['{', '['])
+        && serde_json::from_str::<serde_json::Value>(text)
+            .is_ok_and(|v| v.pointer("/0").is_some() || v.as_object().is_some_and(|o| !o.is_empty()))
     {
-        Kind::Link
-    } else if is_color(text) {
-        Kind::Color
-    } else {
-        Kind::Text
+        return true;
     }
+    let tag = text.strip_prefix('<').is_some_and(|t| t.starts_with(|c: char| c.is_ascii_alphabetic()));
+    if (tag && text.ends_with('>') && (text.contains("</") || text.contains("/>")))
+        || text.starts_with("#!/")
+        || text.starts_with("<?xml")
+        || text.to_ascii_lowercase().starts_with("<!doctype")
+    {
+        return true;
+    }
+    const STARTS: &[&str] = &[
+        "#include",
+        "#define",
+        "#[",
+        "//",
+        "/*",
+        "@media",
+        "async ",
+        "class ",
+        "const ",
+        "def ",
+        "elif ",
+        "else:",
+        "enum ",
+        "except",
+        "export ",
+        "fn ",
+        "for (",
+        "from ",
+        "func ",
+        "function ",
+        "if (",
+        "impl ",
+        "import ",
+        "interface ",
+        "let ",
+        "local ",
+        "namespace ",
+        "package ",
+        "private ",
+        "protected ",
+        "pub ",
+        "public ",
+        "return ",
+        "return;",
+        "static ",
+        "struct ",
+        "switch (",
+        "try {",
+        "type ",
+        "use ",
+        "using ",
+        "var ",
+        "while (",
+        "SELECT ",
+        "INSERT INTO ",
+        "UPDATE ",
+        "CREATE TABLE ",
+    ];
+    const INSIDE: &[&str] = &[
+        "=>", "->", "::", "();", " == ", " != ", " && ", " || ", " := ", "</", "/>", " = ", "()", "\": ",
+        "${",
+    ];
+    let (mut lines, mut hits, mut strong) = (0, 0, 0);
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()).take(80) {
+        let ends = line.ends_with(['{', '}', ';'])
+            || line.ends_with("):")
+            || line.ends_with("},")
+            || line.ends_with("[");
+        let starts = STARTS.iter().any(|s| line.starts_with(s));
+        let inside = INSIDE.iter().filter(|s| line.contains(*s)).count();
+        lines += 1;
+        // Words such as "from" and "use" also begin sentences: one sign alone is a weak one.
+        let signs = usize::from(ends) + usize::from(starts) + inside.min(2);
+        hits += usize::from(signs > 0);
+        strong += usize::from(signs > 1);
+    }
+    strong > 0 && hits * 2 >= lines
+}
+
+/// Lines of a text, blank ones at the end not counted.
+pub fn count_lines(text: &str) -> u32 {
+    u32::try_from(text.trim_end().lines().count()).unwrap_or(u32::MAX)
 }
 
 fn is_color(text: &str) -> bool {
@@ -155,6 +377,33 @@ mod tests {
             ("hsl(120deg 50% 50%)", Kind::Color),
             ("rgb(a, b, c)", Kind::Text),
             ("xin chào", Kind::Text),
+            ("192.0.2.17", Kind::Address),
+            ("192.0.2.17:8080", Kind::Address),
+            ("10.0.0.0/8", Kind::Address),
+            ("fe80::1", Kind::Address),
+            ("localhost:3000", Kind::Address),
+            ("00:1a:2b:3c:4d:5e", Kind::Address),
+            ("1.2.3", Kind::Text),
+            ("14:30", Kind::Text),
+            ("user.name@example.org", Kind::Email),
+            ("@user", Kind::Text),
+            ("git log --oneline --graph --all", Kind::Command),
+            ("$ make install", Kind::Command),
+            ("cd /tmp\nls -la | head", Kind::Command),
+            ("docker run \\\n  --rm alpine", Kind::Command),
+            ("find . -name '*.rs'", Kind::Command),
+            ("make sure you find the cat", Kind::Text),
+            ("git is a version control system.", Kind::Text),
+            ("fn main() {\n    println!(\"hello\");\n}", Kind::Code),
+            ("{\"a\": [1, 2]}", Kind::Code),
+            ("[ghi chú]", Kind::Text),
+            ("<div class=\"a\">\n  <b>x</b>\n</div>", Kind::Code),
+            ("def f(x):\n    return x + 1", Kind::Code),
+            ("const x = items.map(i => i.id);", Kind::Code),
+            ("SELECT id FROM users;", Kind::Code),
+            ("from here we use the bus", Kind::Text),
+            ("Chào bạn;\nhẹn gặp lại lúc 3 giờ (chiều);", Kind::Text),
+            ("a = b", Kind::Text),
             ("đườngđườngđường", Kind::Text),
         ] {
             assert_eq!(kind_of_text(text, true), kind, "{text}");

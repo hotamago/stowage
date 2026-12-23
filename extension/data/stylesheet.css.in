@@ -19,7 +19,7 @@
 
 .stowage-chips { spacing: 4px; padding: 8px 12px; }
 .stowage-chip {
-    padding: 4px 8px;
+    padding: 4px 11px;
     border-radius: 999px;
     font-size: 0.86em;
     color: @dim@;
@@ -27,8 +27,12 @@
 .stowage-chip:hover { background-color: @hover@; color: @text@; }
 .stowage-chip:checked { background-color: st-transparentize(-st-accent-color, @accentfade@); color: @text@; font-weight: bold; }
 
-.stowage-row { padding: 1px 8px; border-radius: 0; }
+/* The room on the right is for the scroll bar. */
+.stowage-row { padding: 1px 14px 1px 8px; border-radius: 0; }
 .stowage-row-box { spacing: 10px; padding: 0 8px; border-radius: 10px; }
+.stowage-list StScrollBar, .stowage-details-body StScrollBar { min-width: 5px; padding: 2px 4px; }
+.stowage-list .vhandle, .stowage-details-body .vhandle { border: none; border-radius: 99px; background-color: @faint@; }
+.stowage-list .vhandle:hover, .stowage-details-body .vhandle:hover { background-color: @dim@; }
 .stowage-row:selected .stowage-row-box { background-color: @hover@; }
 .stowage-row:active .stowage-row-box { background-color: @fill@; }
 
@@ -39,19 +43,41 @@
     background-color: @fill@;
 }
 .stowage-tile-icon { icon-size: 18px; color: @dim@; }
+.stowage-file-icon { icon-size: 26px; }
+.stowage-kind-code { color: @code@; }
+.stowage-kind-command { color: @command@; }
+.stowage-kind-address { color: @address@; }
+.stowage-kind-email { color: @email@; }
+.stowage-kind-link { color: @link@; }
+.stowage-kind-files { color: @files@; }
 .stowage-text { spacing: 1px; }
 .stowage-title { color: @text@; }
 .stowage-subtitle { font-size: 0.82em; color: @dim@; }
+.stowage-fixed { font-family: monospace; font-size: 0.94em; }
+.stowage-age { font-size: 0.82em; color: @dim@; }
+.stowage-digit {
+    min-width: 1.7em;
+    padding: 1px 0;
+    border-radius: 6px;
+    font-size: 0.78em;
+    text-align: center;
+    color: @dim@;
+    background-color: @hover@;
+}
+.stowage-armed .stowage-digit { background-color: -st-accent-color; color: -st-accent-fg-color; }
 
-.stowage-row-buttons { spacing: 0; }
+.stowage-row .stowage-icon-button { padding: 6px; }
 .stowage-icon-button { padding: 7px; border-radius: 999px; color: @dim@; }
 .stowage-icon-button StIcon { icon-size: 16px; }
 .stowage-icon-button:hover, .stowage-icon-button:focus { background-color: @fill@; color: @text@; }
 .stowage-icon-button:checked { color: st-lighten(-st-accent-color, @accentlift@); }
 
-.stowage-empty { spacing: 14px; }
-.stowage-empty-icon { icon-size: 48px; color: @faint@; }
-.stowage-empty-text { text-align: center; color: @dim@; padding: 0 32px; }
+.stowage-empty-inner { spacing: 8px; padding: 0 32px; }
+.stowage-empty-disc { width: 88px; height: 88px; border-radius: 999px; background-color: st-transparentize(-st-accent-color, 0.82); margin-bottom: 10px; }
+.stowage-empty-icon { icon-size: 40px; color: st-lighten(-st-accent-color, @accentlift@); }
+.stowage-empty-title { font-size: 1.15em; font-weight: bold; color: @text@; }
+.stowage-empty-text { text-align: center; color: @dim@; }
+.stowage-empty .stowage-button { margin-top: 10px; }
 
 .stowage-footer {
     spacing: 2px;
@@ -59,12 +85,28 @@
     border-top: 1px solid @line@;
 }
 .stowage-status { font-size: 0.86em; color: @dim@; }
-.stowage-button { padding: 4px 14px; border-radius: 999px; margin: 0 2px; font-size: 0.9em; }
+.stowage-warning { color: @email@; }
+.stowage-accent { color: st-lighten(-st-accent-color, @accentlift@); }
+.stowage-button { padding: 4px 14px; border-radius: 999px; font-size: 0.9em; }
+.stowage-footer .stowage-button { margin-left: 10px; }
 .stowage-primary { background-color: -st-accent-color; color: -st-accent-fg-color; }
-.stowage-primary:hover { background-color: st-lighten(-st-accent-color, 6%); }
+.stowage-primary:hover, .stowage-primary:focus { background-color: st-lighten(-st-accent-color, 6%); color: -st-accent-fg-color; }
 
-.stowage-details-header { padding: 0 10px 8px; spacing: 6px; }
+.stowage-details { padding: 9px 12px 9px; spacing: 8px; }
+.stowage-beside { padding-left: 4px; }
+.stowage-details-header { spacing: 10px; }
 .stowage-details-title { font-weight: bold; color: @text@; }
-.stowage-details-body { margin: 0 12px; border-radius: 12px; background-color: @fill@; }
-.stowage-details-text { padding: 12px; color: @text@; }
-.stowage-details-footer { padding: 8px 12px; spacing: 6px; }
+.stowage-details-body { border-radius: 12px; background-color: @hover@; }
+.stowage-details:focus .stowage-details-body { box-shadow: inset 0 0 0 2px st-transparentize(-st-accent-color, 0.35); }
+.stowage-details-text { padding: 12px 14px; color: @text@; }
+.stowage-details-text.stowage-fixed { font-size: 0.9em; }
+.stowage-details-text.stowage-large { font-size: 1.35em; }
+.stowage-details-footer { spacing: 8px; }
+.stowage-details-footer .stowage-button { padding: 7px 14px; border-radius: 10px; font-weight: normal; color: @text@; background-color: @hover@; }
+.stowage-details-footer .stowage-button:hover { background-color: @fill@; }
+.stowage-button-key { font-size: 0.86em; color: @dim@; }
+.stowage-picture { margin: 12px; }
+.stowage-swatch { margin: 14px 14px 0; border-radius: 10px; }
+
+.stowage-keys { padding: 10px 14px; spacing: 7px; }
+.stowage-key { padding: 2px 8px; border-radius: 6px; font-size: 0.82em; color: @text@; background-color: @fill@; }

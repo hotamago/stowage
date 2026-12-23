@@ -32,10 +32,11 @@ The shell reads the clipboard; the service decides what is worth reading.
 ## Reading
 
 - `List(s query, s filter, u offset, u limit) → (u total, t revision, a(tsssbxtuubb) items)`
-  - `filter`: `all`, `pinned`, `text` (text and colors), `links`, `images`, `files`. `limit` is at most 200.
+  - `filter`: `all`, `pinned`, `text` (every kind of text except links), `links`, `images`, `files`. `limit` is at most 200.
   - Search ignores case and diacritics. Every word of `query` has to match.
-  - Item: id, kind (`text`, `link`, `color`, `files`, `image`), preview (one line), app id, pinned,
-    last use (ms since 1970), size in bytes, width, height (0 if not an image), rich (has HTML), current (is what
+  - Item: id, kind (`text`, `code`, `command`, `address`, `email`, `link`, `color`, `files`, `image`), preview
+    (one line), app id, pinned, last use (ms since 1970), size in bytes, width and height (pixels of an image; otherwise
+    0 and the number of lines or files, 0 = unknown), rich (has HTML), current (is what
     the clipboard holds now).
 - `Tiles(at ids, u width, u height) → a(tay)`: RGBA pixels (`width * height * 4` bytes) of image entries, cut to fill
   the tile. Entries without a picture are left out. At most 32 ids, sides at most 1024.
@@ -50,7 +51,7 @@ The shell reads the clipboard; the service decides what is worth reading.
 - `Delete(at ids) → (u deleted, b current)`: `current` is true when the clipboard still holds one of them. Deleted
   entries can be restored for 15 seconds, then their data is wiped.
 - `Clear(b pinned_too) → (u deleted, b current)`: same, for the whole history.
-- `Undo() → u`: restores what the last `Delete` or `Clear` removed.
+- `Undo() → u`: restores what the last `Delete` or `Clear` removed. Call it again for the one before.
 - `Configure(a{sv} config)`: `max-entries` u, `max-total-bytes` t, `max-item-bytes` t, `expire-days` u,
   `pinned-first` b, `move-to-top` b, `images` b, `rich-text` b, `excluded-apps` as. Missing keys keep their value.
   The service remembers the result.

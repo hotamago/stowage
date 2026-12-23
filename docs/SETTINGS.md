@@ -9,12 +9,12 @@ unknown words fall back to the default.
 | `toggle-menu` | list | `['<Super>c']` |  | Shortcut that opens the clipboard history |
 | `toggle-private-mode` | list | `[]` |  | Shortcut that switches private mode on and off |
 | `open-position` | enum | `'pointer'` | `pointer`, `center`, `panel` | Where the shortcut opens the history |
+| `show-preview` | bool | `true` |  | Show the selected entry next to the list |
 | `show-indicator` | bool | `true` |  | Show the icon in the top bar |
 | `paste-on-select` | bool | `true` |  | Paste into the focused window right after choosing an entry |
 | `private-mode` | bool | `false` |  | Do not record anything while this is on |
 | `move-to-top` | bool | `true` |  | Move an entry to the top when it is used again |
 | `pinned-first` | bool | `true` |  | Keep pinned entries at the top of the list |
-| `confirm-clear` | bool | `true` |  | Ask before clearing the history |
 | `max-entries` | int | `500` | 10 – 10000 | How many entries to keep (pinned entries are always kept) |
 | `max-total-size` | int | `256` | 16 – 4096 | Space the history may use (MiB) |
 | `max-item-size` | int | `64` | 1 – 256 | Contents larger than this are not recorded (MiB) |

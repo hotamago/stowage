@@ -19,7 +19,12 @@ Two parts, one contract ([DBUS.md](DBUS.md)):
    window to get its focus back and the modifier keys to be released, and presses that window's paste shortcut.
 
 The menu asks for 40 entries at a time and has about ten row actors, however long the history is. When it closes, it
-forgets everything it showed.
+forgets everything it showed. The preview asks for the first 8000 characters or a picture of the right size once the
+selection rests on an entry; answers that come too late are dropped.
+
+The search field also counts the letters an input method still holds (Vietnamese, Japanese): they are in the layout of
+the text but not in its value, and `cursor-location-changed` of the input method is the only sign that they changed.
+Enter acts on `activate`, after the input method, so that letters typed just before it are not lost.
 
 ## When something goes wrong
 

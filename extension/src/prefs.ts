@@ -91,6 +91,8 @@ export default class StowagePreferences extends ExtensionPreferences {
             ['center', _('Screen center')],
             ['panel', _('Top bar icon')],
         ]));
+        opening.add(this.switchRow(settings, 'show-preview', _('Show a preview next to the list'),
+            _('On small screens and when this is off, the right arrow key opens it')));
         opening.add(this.switchRow(settings, 'show-indicator', _('Show the top bar icon')));
         page.add(opening);
 
@@ -141,7 +143,6 @@ export default class StowagePreferences extends ExtensionPreferences {
         const contents = new Adw.PreferencesGroup({title: _('Contents')});
         contents.add(this.switchRow(settings, 'record-images', _('Record images')));
         contents.add(this.switchRow(settings, 'record-rich-text', _('Record formatted text')));
-        contents.add(this.switchRow(settings, 'confirm-clear', _('Ask before clearing the history')));
         page.add(contents);
 
         const importing = new Adw.PreferencesGroup({title: _('Import')});

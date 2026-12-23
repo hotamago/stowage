@@ -25,9 +25,10 @@ tests/headless/run                # real apps, real copy and paste in an invisib
    leaves nothing behind. GNOME also calls it when the screen locks.
 3. **Menus leak unless told not to.** A `PopupMenu` is not a GObject, so the shell never drops its `connectObject`
    links. Disconnect them by hand (see `ui/indicator.ts`).
-4. **Pure logic lives in `src/lib`** (no `gi://`), with a test in `extension/tests`.
-5. **Settings come from `src/lib/settingsSpec.ts`.** Change it, run `npm run gen:schema`, add a row in `prefs.ts`.
-6. **Never log clipboard content**, not even in debug mode or in an error message.
-7. **Contract changes** go into `docs/DBUS.md` in the same commit.
-8. TypeScript is compiled 1:1 by `tsc`: relative imports end in `.ts`, no enums, namespaces or parameter properties.
-9. Commits: author `hotamago` with the noreply address, no AI attribution.
+4. **Only `reactive` actors get key events.** Clutter skips the others without a word.
+5. **Pure logic lives in `src/lib`** (no `gi://`), with a test in `extension/tests`.
+6. **Settings come from `src/lib/settingsSpec.ts`.** Change it, run `npm run gen:schema`, add a row in `prefs.ts`.
+7. **Never log clipboard content**, not even in debug mode or in an error message.
+8. **Contract changes** go into `docs/DBUS.md` in the same commit.
+9. TypeScript is compiled 1:1 by `tsc`: relative imports end in `.ts`, no enums, namespaces or parameter properties.
+10. Commits: author `hotamago` with the noreply address, no AI attribution.

@@ -18,8 +18,9 @@ class Failure(Exception):
 
 
 class Session:
-    def __init__(self, dconf="", daemon=ROOT / "target/release/stowage", scale=1, installed=True):
-        self.dconf, self.daemon, self.scale, self.installed = dconf, daemon, scale, installed
+    def __init__(self, dconf="", daemon=ROOT / "target/release/stowage", size=(1920, 1080), scale=1, installed=True):
+        self.dconf, self.daemon, self.installed = dconf, daemon, installed
+        self.size, self.scale = size, scale
         self.children = []
 
     def __enter__(self):
@@ -74,8 +75,7 @@ class Session:
             (d / f"{bus}.conf").write_text(BUS.format(d / "run", bus))
             self.spawn(["dbus-daemon", f"--config-file={d}/{bus}.conf", "--nofork"], bus)
             self.wait((d / "run" / bus).exists, "dbus-daemon", 10)
-        mode = f"1920x1080" if self.scale == 1 else "3840x2160"
-        self.shell = self.spawn(["gnome-shell", "--headless", "--no-x11", "--unsafe-mode", "--virtual-monitor", mode,
+        self.shell = self.spawn(["gnome-shell", "--headless", "--no-x11", "--unsafe-mode", "--virtual-monitor", "{}x{}".format(*self.size),
                                  "--wayland-display", "stowage-test-0"], "shell")
         self.env["WAYLAND_DISPLAY"] = "stowage-test-0"
         self.wait(lambda: self.attempt("!Main.layoutManager._startingUp"), "GNOME Shell to start", 60)
@@ -85,12 +85,36 @@ class Session:
             globalThis.__press = keys => { const t = () => GLib.get_monotonic_time();
                 keys.forEach(k => __kb.notify_keyval(t(), k, C.KeyState.PRESSED));
                 [...keys].reverse().forEach(k => __kb.notify_keyval(t(), k, C.KeyState.RELEASED)); };
+            // Keys of a shortcut one after the other: all at once, an input method hands them back out of order
+            // and the shell takes Super+C for Super alone.
+            globalThis.__combo = keys => [...keys.map(k => [k, 1]), ...[...keys].reverse().map(k => [k, 0])]
+                .forEach(([k, down], i) => GLib.timeout_add(0, i * 8, () => {
+                    __kb.notify_keyval(GLib.get_monotonic_time(), k, down ? C.KeyState.PRESSED : C.KeyState.RELEASED);
+                    return false; }));
             globalThis.__mouse = global.stage.context.get_backend().get_default_seat()
                 .create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
             // Away from the corner: from there every move would first cross the top bar.
             __mouse.notify_absolute_motion(GLib.get_monotonic_time(), global.stage.width / 2, global.stage.height / 2);
             Main.overview.hide(); true""")
+        if self.scale != 1:
+            self.set_scale()
         time.sleep(1.5)
+
+    def set_scale(self):
+        """What the display settings do when another scale is chosen."""
+        self.eval(f"""(() => {{ const {{Gio}} = imports.gi; const call = (method, args) => Gio.DBus.session.call(
+                'org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig', 'org.gnome.Mutter.DisplayConfig',
+                method, args, null, 0, 5000, null, (bus, result) => {{
+                    const reply = bus.call_finish(result);
+                    if (method !== 'GetCurrentState')
+                        return;
+                    const [serial, [[[connector], [[mode]]]]] = reply.recursiveUnpack();
+                    call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{{sv}}))a{{sv}})',
+                        [serial, 1, [[0, 0, {self.scale}, 0, true, [[connector, mode, {{}}]]]], {{}}]));
+                }});
+            call('GetCurrentState', null); }})(); true""")
+        self.wait(lambda: self.eval("global.display.get_monitor_scale(0)") == self.scale, "the monitor scale")
+        self.eval("__mouse.notify_absolute_motion(GLib.get_monotonic_time(), global.stage.width / 2, global.stage.height / 2); true")
 
     def install(self):
         (self.dir / "run/bus-services" / f"{NAME}.service").write_text(
@@ -133,8 +157,8 @@ class Session:
 
     def press(self, *keys):
         """press('Control_L', 'c'): real key events for the focused window."""
-        self.eval(f"__press([{','.join(f'C.KEY_{k}' for k in keys)}]); true")
-        time.sleep(0.12)
+        self.eval(f"__{'combo' if len(keys) > 1 else 'press'}([{','.join(f'C.KEY_{k}' for k in keys)}]); true")
+        time.sleep(0.12 + 0.016 * (len(keys) - 1))
 
     def point(self, actor, click=False):
         """Move the pointer to the middle of an actor of the extension."""

@@ -3,6 +3,15 @@ import Cogl from 'gi://Cogl';
 import type GLib from 'gi://GLib';
 import St from 'gi://St';
 
+/**
+ * Pixels of the monitor per unit of the stage. Not Clutter's resource scale:
+ * that one is still 1 before the menu was painted for the first time.
+ */
+export function density(): number {
+    const theme = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    return Math.max(1, global.display.get_monitor_scale(global.display.get_current_monitor()) / theme);
+}
+
 /** Upload RGBA pixels as a texture. */
 export function pictureContent(rgba: GLib.Bytes, width: number, height: number): Clutter.Content {
     const content = St.ImageContent.new_with_preferred_size(width, height) as St.ImageContent;

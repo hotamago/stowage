@@ -323,8 +323,10 @@ impl Library {
     }
 
     pub fn undo(&mut self) -> Result<u32> {
-        let count = self.memory.restore()?;
-        Ok(count + if self.disk.is_some() { self.on_disk(|store, _| store.restore())? } else { 0 })
+        let on_disk = self.disk.as_ref().map_or(Ok(None), Store::last_trashed)?;
+        let Some(last) = self.memory.last_trashed()?.max(on_disk) else { return Ok(0) };
+        let count = self.memory.restore(last)?;
+        Ok(count + if on_disk == Some(last) { self.on_disk(|store, _| store.restore(last))? } else { 0 })
     }
 
     pub fn totals(&mut self) -> Result<Totals> {

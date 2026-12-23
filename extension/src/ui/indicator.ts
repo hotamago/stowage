@@ -50,10 +50,11 @@ export class Indicator extends PanelMenu.Button {
             const [px, py] = global.get_pointer();
             const area = Main.layoutManager.getWorkAreaForMonitor(global.display.get_current_monitor());
             const inside = px >= area.x && px < area.x + area.width && py >= area.y && py < area.y + area.height;
-            if (where === 'pointer' && inside)
-                this.anchor.set_position(px, py);
-            else
-                this.anchor.set_position(area.x + Math.round(area.width / 2), area.y + Math.round(area.height / 8));
+            const [x, y] = where === 'pointer' && inside ? [px, py]
+                : [area.x + Math.round(area.width / 2), area.y + Math.round(area.height / 8)];
+            // The box moves sideways to stay on the screen, but not up.
+            const lowest = area.y + area.height - this.popup.actor.get_preferred_height(-1)[1];
+            this.anchor.set_position(x, Math.max(area.y, Math.min(y, lowest)));
             this.pointAt(this.anchor);
         }
         this.popup.open(BoxPointer.PopupAnimation.FULL);

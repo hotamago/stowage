@@ -19,6 +19,10 @@
       <default>'pointer'</default>
       <summary>Where the shortcut opens the history</summary>
     </key>
+    <key name="show-preview" type="b">
+      <default>true</default>
+      <summary>Show the selected entry next to the list</summary>
+    </key>
     <key name="show-indicator" type="b">
       <default>true</default>
       <summary>Show the icon in the top bar</summary>
@@ -38,10 +42,6 @@
     <key name="pinned-first" type="b">
       <default>true</default>
       <summary>Keep pinned entries at the top of the list</summary>
-    </key>
-    <key name="confirm-clear" type="b">
-      <default>true</default>
-      <summary>Ask before clearing the history</summary>
     </key>
     <key name="max-entries" type="i">
       <range min="10" max="10000"/>

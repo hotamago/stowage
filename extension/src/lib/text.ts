@@ -26,6 +26,18 @@ export function formatAge(then: number, now: number, _: Translate): string {
     return _('%d d ago').replace('%d', String(Math.floor(minutes / 1440)));
 }
 
+/** The same for the narrow column of the list. Empty for the last minute. */
+export function shortAge(then: number, now: number, _: Translate): string {
+    const minutes = Math.floor(Math.max(0, now - then) / 60_000);
+    if (minutes < 1)
+        return '';
+    if (minutes < 60)
+        return _('%d min').replace('%d', String(minutes));
+    if (minutes < 24 * 60)
+        return _('%d h').replace('%d', String(Math.floor(minutes / 60)));
+    return _('%d d').replace('%d', String(Math.floor(minutes / 1440)));
+}
+
 const fold = (c: string) => c.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
 export function escapeMarkup(text: string): string {

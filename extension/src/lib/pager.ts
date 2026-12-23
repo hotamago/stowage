@@ -46,6 +46,8 @@ export class Pager<T> {
     }
 
     get(index: number): T | undefined {
+        if (index < 0)
+            return undefined;
         return this.pages.get(Math.floor(index / PAGE))?.[index % PAGE];
     }
 

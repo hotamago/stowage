@@ -125,6 +125,34 @@ fn deleting_can_be_undone_and_then_wipes() {
 }
 
 #[test]
+fn undoes_one_deletion_after_the_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut l = Library::open(dir.path()).unwrap();
+    let ids: Vec<u64> = (1..5).map(|i| add(&mut l, &format!("entry {i}"), i)).collect();
+    l.delete(&ids[..1], 10).unwrap();
+    l.delete(&ids[1..2], 11).unwrap();
+    assert_eq!(l.clear(false, 12).unwrap().0, 2, "what is deleted already does not count");
+    assert_eq!(previews(&mut l, ""), [""; 0]);
+    assert_eq!(l.undo().unwrap(), 2);
+    assert_eq!(previews(&mut l, ""), ["entry 4", "entry 3"]);
+    assert_eq!(l.undo().unwrap(), 1);
+    assert_eq!(previews(&mut l, ""), ["entry 4", "entry 3", "entry 2"]);
+    l.maintain(10 + UNDO_MS);
+    assert_eq!(l.undo().unwrap(), 0, "too late for the first one");
+}
+
+#[test]
+fn counts_lines_and_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut l = Library::open(dir.path()).unwrap();
+    add(&mut l, "one\ntwo\nthree\n\n", 1);
+    let files = part(Role::Files, "text/uri-list", b"file:///a/b.txt\r\nfile:///a/c.txt\r\n");
+    l.add(&NewEntry::build(vec![files], "").unwrap(), Mode::Fresh, 2).unwrap();
+    let items = l.list("", Filter::All, 0, 9).unwrap().1;
+    assert_eq!(items.iter().map(|i| (i.width, i.height)).collect::<Vec<_>>(), [(0, 2), (0, 3)]);
+}
+
+#[test]
 fn large_contents_are_private_files_stored_once() {
     let dir = tempfile::tempdir().unwrap();
     let mut l = Library::open(dir.path()).unwrap();

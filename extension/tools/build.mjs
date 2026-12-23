@@ -17,7 +17,7 @@ const run = (command, args) => execFileSync(command, args, {stdio: 'inherit'});
 rmSync(dist, {recursive: true, force: true});
 run(join(root, 'node_modules', '.bin', 'tsc'), ['-p', join(root, 'tsconfig.json')]);
 
-for (const entry of ['metadata.json', 'schemas'])
+for (const entry of ['metadata.json', 'schemas', 'icons'])
     cpSync(join(data, entry), join(dist, entry), {recursive: true});
 cpSync(join(repo, 'LICENSE'), join(dist, 'LICENSE'));
 run('glib-compile-schemas', ['--strict', join(dist, 'schemas')]);
@@ -27,11 +27,13 @@ const VARIANTS = {
         text: '#ffffff', dim: 'rgba(255, 255, 255, 0.62)', faint: 'rgba(255, 255, 255, 0.28)',
         fill: 'rgba(255, 255, 255, 0.10)', hover: 'rgba(255, 255, 255, 0.07)', line: 'rgba(255, 255, 255, 0.09)',
         accentfade: '0.55', accentlift: '22%',
+        code: '#dc8add', command: '#8ff0a4', address: '#7fd6de', email: '#ffbe6f', link: '#99c1f1', files: '#f9e07a',
     },
     light: {
         text: '#1d1d20', dim: 'rgba(0, 0, 0, 0.60)', faint: 'rgba(0, 0, 0, 0.26)',
         fill: 'rgba(0, 0, 0, 0.08)', hover: 'rgba(0, 0, 0, 0.05)', line: 'rgba(0, 0, 0, 0.10)',
         accentfade: '0.75', accentlift: '0%',
+        code: '#813d9c', command: '#1a7f4b', address: '#0f7c8a', email: '#b84a00', link: '#1a5fb4', files: '#946800',
     },
 };
 const template = readFileSync(join(data, 'stylesheet.css.in'), 'utf8');

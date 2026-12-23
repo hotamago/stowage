@@ -6,8 +6,10 @@ Lịch sử clipboard cho GNOME Shell 50: nhanh, riêng tư, không làm phiền
 
 - **Lưu mọi thứ bạn chép**: chữ, chữ có định dạng, liên kết, màu, ảnh, tệp. Chép lại thứ cũ thì nó lên đầu, không
   hiện hai lần.
+- **Nhìn là nhận ra**: mã nguồn, câu lệnh, địa chỉ, liên kết, tệp mỗi loại một dấu hiệu; mục đang chọn hiện đầy đủ bên
+  cạnh: ảnh lớn, từng dòng mã, màu thật.
 - **Gõ là tìm**, không cần dấu: `tieng viet` ra "Tiếng Việt".
-- **Dán luôn**: chọn một mục là dán vào cửa sổ đang dùng, đúng phím dán của cửa sổ đó, kể cả terminal.
+- **Dán luôn**: Enter, bấm chuột hoặc bấm số của mục là dán vào cửa sổ đang dùng, đúng phím dán của cửa sổ đó, kể cả terminal.
 - **Riêng tư**: nội dung được trình quản lý mật khẩu đánh dấu không bao giờ được lưu; chế độ riêng tư và ứng dụng bị
   loại thì không lưu gì; file chỉ mình bạn đọc được; mục đã xoá được xoá sạch khỏi ổ đĩa.
 - **Không làm khựng máy**: lưu trữ, tìm kiếm và xử lý ảnh nằm ở một dịch vụ riêng. Dịch vụ chết, đĩa đầy, dữ liệu
@@ -35,17 +37,21 @@ Gỡ bằng `scripts/uninstall.sh`; thêm `--purge` để xoá cả lịch sử.
 
 ## Phím
 
-**Super+C** mở bảng, rồi cứ gõ để tìm.
+**Super+C** mở bảng, rồi cứ gõ để tìm. Mục đang chọn hiện đầy đủ ngay bên cạnh danh sách.
 
 | Phím | |
 |---|---|
-| Enter, Ctrl+1 … 9 | Dán mục đang chọn, hoặc một trong chín mục đầu |
+| Enter | Dán mục đang chọn |
+| Ctrl+1 … 9 hoặc Alt+1 … 9 | Dán mục mang số đó |
 | Shift+Enter | Dán giữ định dạng |
 | Lên, Xuống, Page Up, Page Down, Ctrl+Home, Ctrl+End | Di chuyển |
 | Tab, Shift+Tab | Tất cả, đã ghim, chữ, liên kết, ảnh, tệp |
-| Phải, Trái | Xem toàn bộ mục, quay lại |
+| Phải, Trái | Vào bản xem trước để cuộn, quay lại |
 | Ctrl+P | Ghim |
-| Delete, Ctrl+Z | Xoá, hoàn tác (trong 15 giây) |
-| Esc | Lùi một bước: chi tiết, tìm kiếm, bảng |
+| Delete, Ctrl+Shift+Delete | Xoá mục, hoặc xoá hết trừ mục ghim |
+| Ctrl+Z | Hoàn tác từng bước (mỗi bước trong 15 giây) |
+| Ctrl+Shift+P | Chế độ riêng tư |
+| F1 | Xem các phím này |
+| Esc | Lùi một bước: xem trước, tìm kiếm, bảng |
 
 Phím tắt, giới hạn và các lựa chọn khác nằm trong cửa sổ cài đặt (biểu tượng bánh răng).

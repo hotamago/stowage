@@ -52,6 +52,21 @@ export class HistoryList extends St.ScrollView {
         return list;
     }
 
+    /** Height a row needs with the user's font. */
+    naturalRowHeight(): number {
+        if (!this.rows.length)
+            this.addRow();
+        // Of what is in it: the row itself answers with the size it was given.
+        return this.rows[0].get_first_child()!.get_preferred_height(-1)[1];
+    }
+
+    private addRow(): void {
+        const row = Row.create(this.source.actions);
+        row.hide();
+        this.rows.push(row);
+        this.canvas.add_child(row);
+    }
+
     /** Sizes in physical pixels. */
     setGeometry(width: number, height: number, rowHeight: number): void {
         this.rowWidth = width;
@@ -62,6 +77,16 @@ export class HistoryList extends St.ScrollView {
 
     get pageRows(): number {
         return Math.max(1, Math.floor(this.height / this.rowHeight) - 1);
+    }
+
+    /** The first row that is not cut off: the one with the number 1. */
+    get top(): number {
+        return Math.ceil(this.vadjustment.value / this.rowHeight - 0.3);
+    }
+
+    /** Show that the number keys paste now. */
+    arm(on: boolean): void {
+        this[on ? 'add_style_class_name' : 'remove_style_class_name']('stowage-armed');
     }
 
     /** The data changed. */
@@ -87,12 +112,10 @@ export class HistoryList extends St.ScrollView {
 
     private sync(): void {
         const [first, count] = visibleRange(this.vadjustment.value, this.height, this.rowHeight, this.source.total());
-        while (this.rows.length < count) {
-            const row = Row.create(this.source.actions);
-            this.rows.push(row);
-            this.canvas.add_child(row);
-        }
-        const key = `${first} ${count} ${this.selected}`;
+        while (this.rows.length < count)
+            this.addRow();
+        const {top} = this;
+        const key = `${first} ${count} ${top} ${this.selected}`;
         if (key === this.painted)
             return;
         this.painted = key;
@@ -105,7 +128,10 @@ export class HistoryList extends St.ScrollView {
             used.add(index % n);
             row.set_position(0, index * this.rowHeight);
             row.set_size(this.rowWidth, this.rowHeight);
-            row.bind(index, this.source.get(index), index === this.selected);
+            const nth = index - top + 1;
+            row.bind(this.source.get(index), {
+                index, selected: index === this.selected, digit: nth >= 1 && nth <= 9 ? nth : 0, above: this.source.get(index - 1),
+            });
             row.show();
         }
         this.rows.forEach((row, i) => used.has(i) || row.hide());
@@ -119,8 +145,9 @@ export class HistoryList extends St.ScrollView {
     reset(): void {
         this.selected = 0;
         this.painted = '';
+        this.arm(false);
         this.rows.forEach(r => {
-            r.bind(0, undefined, false);
+            r.bind(undefined, {index: 0, selected: false, digit: 0, above: undefined});
             r.hide();
         });
         this.vadjustment.remove_transition('value');

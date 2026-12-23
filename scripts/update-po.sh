@@ -9,7 +9,7 @@ pot=po/stowage.pot
 [ "${1:-}" = --check ] && pot=$(mktemp) && trap 'rm -f "$pot"' EXIT
 mkdir -p po
 # shellcheck disable=SC2086
-xgettext --language=JavaScript --from-code=UTF-8 --keyword=_ --keyword=ngettext:1,2 --no-location \
+xgettext --language=JavaScript --from-code=UTF-8 --keyword=_ --keyword=ngettext:1,2 --keyword=count:1,2 --no-location \
     --package-name=stowage --output="$pot" $files
 sed -i '/^"POT-Creation-Date/d; s/charset=CHARSET/charset=UTF-8/' "$pot"
 for po in po/*.po; do

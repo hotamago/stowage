@@ -7,8 +7,10 @@ A clipboard history for GNOME Shell 50 that stays fast, private and out of the w
 
 - **Everything you copy**: text, formatted text, links, colors, images and files. Copying something again moves it up
   instead of listing it twice.
+- **Know it at a glance**: code, commands, addresses, links and files each have their own mark, and the selected entry is
+  shown in full: the picture, the lines of code, the color.
 - **Search as you type**, without accents if you like: `tieng viet` finds "Tiếng Việt".
-- **Paste right away**: choosing an entry pastes it into the window you came from, with the shortcut that window
+- **Paste right away**: Enter, a click or the number of an entry pastes it into the window you came from, with the shortcut that window
   understands (terminals included).
 - **Private**: contents marked by password managers are never recorded, private mode and excluded apps record nothing,
   files are readable by you only, and deleted entries are wiped from the disk.
@@ -37,18 +39,22 @@ stowage import                                             # its history and pin
 
 ## Keys
 
-**Super+C** opens the history. Then just type to search.
+**Super+C** opens the history. Then just type to search. The selected entry is shown in full next to the list.
 
 | Key | |
 |---|---|
-| Enter, Ctrl+1 … 9 | Paste the selected entry, or one of the first nine |
+| Enter | Paste the selected entry |
+| Ctrl+1 … 9 or Alt+1 … 9 | Paste the entry with that number |
 | Shift+Enter | Paste with formatting |
 | Up, Down, Page Up, Page Down, Ctrl+Home, Ctrl+End | Move |
 | Tab, Shift+Tab | All, pinned, text, links, images, files |
-| Right, Left | Show the whole entry, go back |
+| Right, Left | Go into the preview to scroll it, go back |
 | Ctrl+P | Pin |
-| Delete, Ctrl+Z | Delete, undo (15 seconds) |
-| Esc | One step back: details, search, menu |
+| Delete, Ctrl+Shift+Delete | Delete the entry, or all that are not pinned |
+| Ctrl+Z | Undo that, step by step (15 seconds each) |
+| Ctrl+Shift+P | Private mode |
+| F1 | Show these keys |
+| Esc | One step back: preview, search, menu |
 
 The shortcut, the limits and everything else are in the settings (gear icon). All keys of the settings:
 [docs/SETTINGS.md](docs/SETTINGS.md).

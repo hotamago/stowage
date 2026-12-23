@@ -101,7 +101,9 @@ pub struct NewEntry {
     pub search: String,
     pub app: String,
     pub parts: Vec<(Role, String, Body)>,
+    /// Pixels of an image, otherwise 0.
     pub width: u32,
+    /// Pixels of an image, lines of a text (0 = unknown), number of files.
     pub height: u32,
     pub thumb: Option<Vec<u8>>,
 }
@@ -112,7 +114,10 @@ impl NewEntry {
     pub fn build(parts: Vec<(Role, String, Body)>, app: &str) -> Option<Self> {
         let (role, mime, body) = parts.first()?;
         let head = body.head_text();
-        let (mut width, mut height, mut thumb) = (0, 0, None);
+        let (mut width, mut thumb) = (0, None);
+        let height;
+        // Only the head was looked at: no number is better than a wrong one.
+        let lines = |text: &str| if body.head_complete() { classify::count_lines(text) } else { 0 };
         let (kind, preview, text) = match role {
             Role::Image => {
                 let info = picture::probe(body.open().ok()?)?;
@@ -124,13 +129,16 @@ impl NewEntry {
             }
             Role::Files => {
                 let paths = classify::uri_list(&head);
+                height = u32::try_from(paths.len()).unwrap_or(u32::MAX);
                 (Kind::Files, classify::files_preview(&paths), paths.join("\n"))
             }
             Role::Html => {
                 let text = classify::html_to_text(&head);
+                height = lines(&text);
                 (Kind::Text, classify::preview(&text), text)
             }
             Role::Text => {
+                height = lines(&head);
                 (classify::kind_of_text(&head, body.head_complete()), classify::preview(&head), head)
             }
         };
@@ -189,7 +197,7 @@ impl Filter {
         match self {
             Filter::All => "1",
             Filter::Pinned => "pinned",
-            Filter::Text => "kind IN ('text','color')",
+            Filter::Text => "kind IN ('text','code','command','address','email','color')",
             Filter::Links => "kind='link'",
             Filter::Images => "kind='image'",
             Filter::Files => "kind='files'",
@@ -599,26 +607,33 @@ impl Store {
 
     /// Hide entries; `purge` wipes them later. The previous batch cannot be restored any more.
     pub fn trash(&mut self, ids: &[u64], now: i64) -> Result<u32> {
-        self.purge(i64::MAX)?;
         let tx = self.db.transaction()?;
         let mut count = 0;
         for id in ids {
-            count += tx.execute("UPDATE entries SET trashed_at=? WHERE id=?", params![now, *id as i64])?;
+            count += tx.execute(
+                "UPDATE entries SET trashed_at=? WHERE id=? AND trashed_at IS NULL",
+                params![now, *id as i64],
+            )?;
         }
         tx.commit()?;
         Ok(count as u32)
     }
 
     pub fn trash_all(&mut self, pinned_too: bool, now: i64) -> Result<u32> {
-        self.purge(i64::MAX)?;
-        Ok(self
-            .db
-            .execute("UPDATE entries SET trashed_at=? WHERE (?2 OR NOT pinned)", params![now, pinned_too])?
-            as u32)
+        Ok(self.db.execute(
+            "UPDATE entries SET trashed_at=? WHERE (?2 OR NOT pinned) AND trashed_at IS NULL",
+            params![now, pinned_too],
+        )? as u32)
     }
 
-    pub fn restore(&mut self) -> Result<u32> {
-        Ok(self.db.execute("UPDATE entries SET trashed_at=NULL WHERE trashed_at IS NOT NULL", [])? as u32)
+    /// When the last deletion that can still be undone happened.
+    pub fn last_trashed(&self) -> Result<Option<i64>> {
+        Ok(self.db.query_row("SELECT max(trashed_at) FROM entries", [], |r| r.get(0))?)
+    }
+
+    /// Undo the deletion of that time.
+    pub fn restore(&mut self, trashed_at: i64) -> Result<u32> {
+        Ok(self.db.execute("UPDATE entries SET trashed_at=NULL WHERE trashed_at=?", [trashed_at])? as u32)
     }
 
     /// Wipe entries deleted at or before `before`. True when something was wiped.
