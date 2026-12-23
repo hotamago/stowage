@@ -28,7 +28,6 @@ export interface ViewActions {
     setPrivate(on: boolean): void;
     isPrivate(): boolean;
     confirmClear(): boolean;
-    close(): void;
 }
 
 /** What the menu contains: search, filters, the list, the status line. */
@@ -391,12 +390,24 @@ export class HistoryView extends St.BoxLayout {
 
     // ----- keyboard -----------------------------------------------------------
 
+    /** Escape goes back one step. False when there is nothing left but closing the menu. */
+    back(): boolean {
+        if (this.details.item)
+            this.closeDetails();
+        else if (this.notice === 'clear')
+            this.setNotice('none');
+        else if (this.entry.text)
+            this.entry.text = '';
+        else
+            return false;
+        return true;
+    }
+
     override vfunc_key_press_event(event: Clutter.Event): boolean {
         const {item} = this.details;
         if (!item)
             return super.vfunc_key_press_event(event);
         switch (event.get_key_symbol()) {
-        case Clutter.KEY_Escape:
         case Clutter.KEY_Left:
         case Clutter.KEY_BackSpace:
             this.closeDetails();
@@ -448,14 +459,6 @@ export class HistoryView extends St.BoxLayout {
             this.setFilter(FILTERS[(next + FILTERS.length) % FILTERS.length]);
             return Clutter.EVENT_STOP;
         }
-        case Clutter.KEY_Escape:
-            if (this.notice === 'clear')
-                this.setNotice('none');
-            else if (this.entry.text)
-                this.entry.text = '';
-            else
-                this.callbacks.close();
-            return Clutter.EVENT_STOP;
         case Clutter.KEY_Right:
             return caretAtEnd && !ctrl && !shift ? stop(i => this.openDetails(i)) : Clutter.EVENT_PROPAGATE;
         case Clutter.KEY_Delete:

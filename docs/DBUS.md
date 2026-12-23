@@ -25,7 +25,8 @@ The shell reads the clipboard; the service decides what is worth reading.
 2. `FinishCapture(t capture, ab complete) → (t entry, s outcome)`
    - `complete[i]` says whether the transfer of `wanted[i]` ended without an error. Without a complete primary
      format (`wanted[0]`) nothing is stored.
-   - `outcome`: `added`, `known` (entry existed), `empty`, `too-large`, `incomplete`. `entry` is 0 if nothing is stored.
+   - An empty `complete` drops the capture: the clipboard changed in the meantime.
+   - `outcome`: `added`, `known` (entry existed), `empty`, `too-large`, `incomplete`, `dropped`. `entry` is 0 if nothing is stored.
    - Captures that are not finished within 60 seconds are dropped.
 
 ## Reading

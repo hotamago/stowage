@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=io.github.hotamago.Stowage
+Exec=/usr/bin/stowage run
+SystemdService=stowage.service

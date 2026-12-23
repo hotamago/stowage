@@ -4,3 +4,5 @@ node_modules/
 /extension/dist/
 *.shell-extension.zip
 *.mo
+/screenshots
+__pycache__/

@@ -44,7 +44,7 @@ export class Details extends St.BoxLayout {
         view.text.clutter_text.line_wrap = true;
         view.text.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
         view.text.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
-        view.picture = new St.Widget({x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+        view.picture = new St.Widget({x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER, y_expand: true});
         const body = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
         body.add_child(view.text);
         body.add_child(view.picture);

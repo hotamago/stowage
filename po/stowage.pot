@@ -1,0 +1,280 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the stowage package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: stowage\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+msgid "Just now"
+msgstr ""
+
+#, javascript-format
+msgid "%d min ago"
+msgstr ""
+
+#, javascript-format
+msgid "%d h ago"
+msgstr ""
+
+#, javascript-format
+msgid "%d d ago"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Opening"
+msgstr ""
+
+msgid "Open Clipboard History"
+msgstr ""
+
+msgid "Opens at"
+msgstr ""
+
+msgid "Mouse pointer"
+msgstr ""
+
+msgid "Screen center"
+msgstr ""
+
+msgid "Top bar icon"
+msgstr ""
+
+msgid "Show the top bar icon"
+msgstr ""
+
+msgid "Choosing an entry"
+msgstr ""
+
+msgid "Paste after choosing an entry"
+msgstr ""
+
+msgid "Presses the paste shortcut of the focused app"
+msgstr ""
+
+msgid "Move used entries to the top"
+msgstr ""
+
+msgid "Keep pinned entries first"
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "Service"
+msgstr ""
+
+msgid "The disk is full or not writable. New entries are kept in memory only."
+msgstr ""
+
+msgid "Limits"
+msgstr ""
+
+msgid "Maximum entries"
+msgstr ""
+
+msgid "Total storage (MiB)"
+msgstr ""
+
+msgid "Maximum entry size (MiB)"
+msgstr ""
+
+msgid "Expire after (days)"
+msgstr ""
+
+msgid "0 keeps them forever"
+msgstr ""
+
+msgid "Contents"
+msgstr ""
+
+msgid "Record images"
+msgstr ""
+
+msgid "Record formatted text"
+msgstr ""
+
+msgid "Ask before clearing the history"
+msgstr ""
+
+msgid "Import"
+msgstr ""
+
+msgid "Clipboard Indicator"
+msgstr ""
+
+msgid "Privacy"
+msgstr ""
+
+msgid "Private mode"
+msgstr ""
+
+msgid "Toggle Private Mode"
+msgstr ""
+
+msgid "Contents marked as secret by password managers are never recorded."
+msgstr ""
+
+msgid "Advanced"
+msgstr ""
+
+msgid "Debug logging"
+msgstr ""
+
+msgid "Never record from these apps"
+msgstr ""
+
+msgid "Add app…"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Add app"
+msgstr ""
+
+msgid "Search apps"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Press the new shortcut"
+msgstr ""
+
+msgid "Escape cancels. BackSpace disables."
+msgstr ""
+
+#, javascript-format
+msgid "%d entries, %d pinned, %s used"
+msgstr ""
+
+msgid "The stowage service is not running"
+msgstr ""
+
+msgid "Install it from github.com/hotamago/stowage, then log in again"
+msgstr ""
+
+#, javascript-format
+msgid "%d entries imported, %d skipped"
+msgstr ""
+
+#, javascript-format
+msgid "Import failed: %s"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "With formatting"
+msgstr ""
+
+msgid "Use"
+msgstr ""
+
+msgid "Text"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Color"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Image"
+msgstr ""
+
+msgid "In the clipboard"
+msgstr ""
+
+msgid "Pin"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Unpin"
+msgstr ""
+
+msgid "Search the clipboard history"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Pinned"
+msgstr ""
+
+msgid "Links"
+msgstr ""
+
+msgid "Images"
+msgstr ""
+
+msgid "Clear history"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid ""
+"The stowage service is not installed.\n"
+"Get it from github.com/hotamago/stowage"
+msgstr ""
+
+msgid ""
+"The stowage service does not answer.\n"
+"Trying again…"
+msgstr ""
+
+msgid "Nothing found"
+msgstr ""
+
+msgid "Private mode is on: nothing is recorded"
+msgstr ""
+
+msgid "What you copy appears here"
+msgstr ""
+
+msgid "Clear everything that is not pinned?"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Clear"
+msgstr ""
+
+msgid "Deleted"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Disk full: new entries are kept in memory only"
+msgstr ""
+
+#, javascript-format
+msgid "%d entry"
+msgid_plural "%d entries"
+msgstr[0] ""
+msgstr[1] ""

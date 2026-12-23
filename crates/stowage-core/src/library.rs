@@ -235,9 +235,9 @@ impl Library {
         self.current
     }
 
-    /// The clipboard now holds something that is not in the history.
-    pub fn forget_current(&mut self) {
-        self.current = None;
+    /// The clipboard holds this entry now (`None`: something that is not recorded).
+    pub fn set_current(&mut self, id: Option<u64>) {
+        self.current = id;
     }
 
     /// Entries in memory first, then the ones on disk.

@@ -27,6 +27,7 @@ struct Capture {
     app: String,
     mode: Mode,
     started: Instant,
+    copied_at: i64,
 }
 
 impl Drop for Capture {
@@ -105,7 +106,7 @@ impl Service {
             Ok(wanted) => wanted,
             Err(skip) => {
                 // Deleting an older entry must not touch this new content.
-                self.with(Library::forget_current).await?;
+                self.with(|l| l.set_current(None)).await?;
                 return Ok(Err(skip));
             }
         };
@@ -127,7 +128,7 @@ impl Service {
         {
             captures.remove(&oldest);
         }
-        captures.insert(id, Capture { parts, app, mode, started: Instant::now() });
+        captures.insert(id, Capture { parts, app, mode, started: Instant::now(), copied_at: now_ms() });
         Ok(Ok((id, pipes)))
     }
 
@@ -137,6 +138,10 @@ impl Service {
         complete: Vec<bool>,
     ) -> Result<(u64, &'static str), StoreError> {
         let Some(mut capture) = lock(&self.captures).remove(&id) else { return Err(StoreError::NotFound) };
+        if complete.is_empty() {
+            // Something newer is in the clipboard already and has its own capture.
+            return Ok((0, "dropped"));
+        }
         let mut parts: Vec<(Role, String, Body)> = Vec::new();
         for (i, (want, transfer)) in capture.parts.iter_mut().enumerate() {
             let body = if complete.get(i) == Some(&true) { (&mut *transfer).await.ok() } else { None };
@@ -149,12 +154,12 @@ impl Service {
                     };
                     parts.push((want.role, mime, body));
                 }
-                (Some(Err(BodyError::TooLarge)), 0) => return self.nothing("too-large").await,
+                (Some(Err(BodyError::TooLarge)), 0) => return self.nothing(id, "too-large").await,
                 (None, 0) => {
                     // Over the limit we close the pipe first, so the caller sees a failed transfer.
                     let early = tokio::time::timeout(Duration::from_millis(200), transfer).await;
                     let large = matches!(early, Ok(Ok(Err(BodyError::TooLarge))));
-                    return self.nothing(if large { "too-large" } else { "incomplete" }).await;
+                    return self.nothing(id, if large { "too-large" } else { "incomplete" }).await;
                 }
                 _ => {}
             }
@@ -162,13 +167,34 @@ impl Service {
         let (app, mode) = (std::mem::take(&mut capture.app), capture.mode);
         // Decoding a large picture takes a while: not under the lock.
         let entry = tokio::task::spawn_blocking(move || NewEntry::build(parts, &app)).await.ok().flatten();
-        let Some(entry) = entry else { return self.nothing("empty").await };
-        let (id, new) = self.change(move |l| l.add(&entry, mode, now_ms())).await?;
+        let Some(entry) = entry else { return self.nothing(id, "empty").await };
+        let (at, latest) = (capture.copied_at, self.is_latest(id));
+        let (id, new) = self
+            .change(move |l| {
+                let current = l.current();
+                let added = l.add(&entry, mode, at)?;
+                if !latest {
+                    l.set_current(current);
+                }
+                Ok(added)
+            })
+            .await?;
         Ok((id, if new { "added" } else { "known" }))
     }
 
-    async fn nothing(self: &Arc<Self>, outcome: &'static str) -> Result<(u64, &'static str), StoreError> {
-        self.with(Library::forget_current).await?;
+    /// A slow transfer can end after the clipboard moved on.
+    fn is_latest(&self, capture: u64) -> bool {
+        self.next_capture.load(Ordering::Relaxed) == capture + 1
+    }
+
+    async fn nothing(
+        self: &Arc<Self>,
+        capture: u64,
+        outcome: &'static str,
+    ) -> Result<(u64, &'static str), StoreError> {
+        if self.is_latest(capture) {
+            self.with(|l| l.set_current(None)).await?;
+        }
         Ok((0, outcome))
     }
 

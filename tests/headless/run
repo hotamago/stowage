@@ -1,0 +1,431 @@
+#!/usr/bin/env -S python3 -B
+"""End-to-end tests in an invisible GNOME Shell: real apps, real key presses, the real service.
+
+  tests/headless/run                    all tests
+  tests/headless/run copy_paste images  only these
+  tests/headless/run --shots DIR        also save screenshots of the menu, dark and light
+
+Needs GNOME Shell 50, gjs, GTK 4, `cargo build --release` and `npm run build` in extension/.
+"""
+import argparse, os, re, signal, struct, sys, time, traceback, zlib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from session import Failure, Session  # noqa: E402
+
+TESTS = {}
+
+
+def test(dconf="", **options):
+    def add(function):
+        TESTS[function.__name__] = (function, dconf, options)
+        return function
+    return add
+
+
+def check(condition, what):
+    if not condition:
+        raise Failure(what)
+
+
+def equal(got, want, what):
+    if got != want:
+        raise Failure(f"{what}: got {got!r:.400}, want {want!r:.400}")
+
+
+def png(width, height, pixel, noise=False, rows=None):
+    rows = rows or b"".join(b"\0" + (os.urandom(width * 3) if noise else bytes(pixel) * width) for _ in range(height))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
+
+
+def gradient(width, height):
+    rows = b"".join(b"\0" + b"".join(bytes((40 + 180 * x // width, 90 + 100 * y // height, 220 - 120 * x // width))
+                                     for x in range(width)) for y in range(height))
+    return png(width, height, None, rows=rows)
+
+
+def wait_history(s, expected, what="history", seconds=8):
+    try:
+        s.wait(lambda: s.previews() == expected, what, seconds)
+    except Failure:
+        equal(s.previews(), expected, what)
+
+
+@test()
+def copy_paste(s):
+    """Type and copy in one app, choose with the keyboard, land in another app."""
+    s.app("writer")
+    for text in ("first one", "third"):
+        s.press("F7")
+        s.type(text)
+        s.press("Control_L", "a")
+        s.press("Control_L", "c")
+        s.wait(lambda: text in s.previews()[:1], f"{text} is recorded")
+        if text == "first one":  # the virtual keyboard has no accents
+            s.copy(("text/plain;charset=utf-8", "tiếng Việt có dấu".encode()))
+            s.wait(lambda: len(s.history()) == 2, "the second is recorded")
+    wait_history(s, ["third", "tiếng Việt có dấu", "first one"])
+    s.app("reader")
+    s.open_menu()
+    equal(s.titles(), ["third", "tiếng Việt có dấu", "first one"], "rows")
+    s.type("tieng viet")  # found without the accents
+    s.wait(lambda: s.titles() == ["tiếng Việt có dấu"], "search result")
+    s.press("Return")
+    s.wait(lambda: s.text_of("reader") == "tiếng Việt có dấu", "pasted into the other app")
+    check(not s.menu_open(), "the menu is closed")
+    wait_history(s, ["tiếng Việt có dấu", "third", "first one"], "used entry moved up, nothing recorded twice")
+
+
+@test()
+def formats(s):
+    """Rich text, files, links, colors, images."""
+    s.app("writer")
+    s.copy(("text/html", b"<b>bold</b> move"), ("text/plain;charset=utf-8", b"bold move"))
+    s.wait(lambda: s.previews() == ["bold move"], "html")
+    s.copy(("text/uri-list", b"file:///tmp/B%C3%A1o%20c%C3%A1o.pdf\r\n"))
+    s.wait(lambda: len(s.history()) == 2, "files")
+    s.copy(("text/plain;charset=utf-8", b"https://gnome.org/"))
+    s.wait(lambda: len(s.history()) == 3, "link")
+    s.copy(("text/plain;charset=utf-8", b"#3584e4"))
+    s.wait(lambda: len(s.history()) == 4, "color")
+    picture = png(300, 200, (200, 40, 90))
+    s.copy(("image/png", picture))
+    s.wait(lambda: len(s.history()) == 5, "image")
+    equal([kind for _, kind, _ in s.history()], ["image", "color", "link", "files", "text"], "kinds")
+    equal(s.cli("show", str(s.history()[0][0]), text=False), picture, "the picture is kept byte for byte")
+    s.open_menu()
+    s.press("Down"); s.press("Down"); s.press("Down"); s.press("Down")
+    s.press("Shift_L", "Return")
+    s.wait(lambda: not s.menu_open(), "closes")
+    s.press("F6")
+    s.wait(lambda: (s.dir / "apps/writer.formats").exists(), "formats")
+    check("text/html" in (s.dir / "apps/writer.formats").read_text(), "Shift+Enter offers the formatted text")
+
+
+@test()
+def images(s):
+    """A 4K screenshot is recorded and set again without stopping the shell."""
+    s.app("writer")
+    picture = png(3840, 2160, None, noise=True)
+    s.eval("""globalThis.__gap = 0; globalThis.__last = GLib.get_monotonic_time();
+        globalThis.__probe = GLib.timeout_add(GLib.PRIORITY_HIGH, 4, () => { const n = GLib.get_monotonic_time();
+            __gap = Math.max(__gap, (n - __last) / 1000); __last = n; return true; }); true""")
+    s.copy(("image/png", picture))
+    s.wait(lambda: len(s.history()) == 1, "recorded", 30)
+    s.eval("__gap = 0; true")
+    s.copy(("image/png", picture[:-1] + b"\x81"))
+    s.wait(lambda: len(s.history()) == 2, "recorded", 30)
+    capture_gap = s.eval("__gap")
+    s.open_menu()
+    s.eval("__gap = 0; true")
+    s.press("Down")
+    s.press("Return")
+    time.sleep(2)
+    print(f"      {len(picture) >> 20} MiB picture: longest pause {capture_gap:.0f} ms recording, {s.eval('__gap'):.0f} ms choosing")
+    equal(s.cli("show", str(s.history()[0][0]), text=False), picture, "unchanged")
+    check(s.eval("__gap") < 100 and capture_gap < 100, "the shell never stops for long")
+
+
+@test()
+def secrets(s):
+    """Password managers, private mode and excluded apps leave no trace."""
+    s.app("writer")
+    s.copy(("text/plain;charset=utf-8", b"hunter2"), ("x-kde-passwordManagerHint", b"secret"))
+    time.sleep(1)
+    # mutter puts the content of a closed app back without the mark. Also across a locked screen.
+    s.copy(("text/plain;charset=utf-8", b"hunter2"), ("x-kde-passwordManagerHint", b"secret"), quit=True)
+    time.sleep(1)
+    equal(s.eval("global.display.get_selection().get_mimetypes(1)"), ["text/plain;charset=utf-8"], "mutter kept it")
+    s.eval("Main.sessionMode.pushMode('unlock-dialog'); true")
+    time.sleep(.7)
+    s.eval("Main.sessionMode.popMode('unlock-dialog'); true")
+    time.sleep(1)
+    equal(s.previews(), [], "a password is never recorded")
+    s.app("reader")
+    s.set("private-mode", "true")
+    s.copy(("text/plain;charset=utf-8", b"private"))
+    time.sleep(1)
+    s.set("private-mode", "false")
+    time.sleep(.5)
+    equal(s.previews(), [], "nothing recorded")
+    s.copy(("text/plain;charset=utf-8", b"public"))
+    wait_history(s, ["public"])
+    data = s.dir / "data/stowage"
+    for path in [data, *data.rglob("*")]:
+        check(path.stat().st_mode & 0o077 == 0, f"{path.name} is private: {oct(path.stat().st_mode)}")
+        check(path.is_dir() or b"hunter2" not in path.read_bytes(), f"no password in {path.name}")
+
+
+@test()
+def quit_after_copy(s):
+    """The app is gone right after the copy: content stays pasteable and recorded."""
+    s.app("reader")
+    app = s.app("writer")
+    s.copy(("text/plain;charset=utf-8", b"last words"), quit=True)
+    app.wait(5)
+    wait_history(s, ["last words"])
+    s.focus("reader")
+    s.press("Control_L", "v")
+    s.wait(lambda: s.text_of("reader") == "last words", "still pasteable")
+
+
+@test()
+def large_text(s):
+    """40 MiB of text, then something over the limit."""
+    s.app("writer")
+    big = ("dòng chữ dài " * 80 + "\n").encode() * 30000
+    s.copy(("text/plain;charset=utf-8", big))
+    s.wait(lambda: len(s.history()) == 1, "recorded", 30)
+    equal(len(s.cli("show", str(s.history()[0][0]), text=False)), len(big), "complete")
+    s.set("max-item-size", "1")
+    s.copy(("text/plain;charset=utf-8", big + b"x"))
+    time.sleep(2)
+    equal(len(s.history()), 1, "over the limit: skipped")
+    s.copy(("text/plain;charset=utf-8", b"small"))
+    s.wait(lambda: s.previews()[0] == "small", "the next copy works")
+
+
+@test()
+def burst(s):
+    """The clipboard changes all the time: the shell copes and the last content wins."""
+    s.app("writer")
+    s.eval("""globalThis.__n = 0; const {Meta} = imports.gi; const sel = global.display.get_selection();
+        GLib.timeout_add(0, 2, () => { sel.set_owner(Meta.SelectionType.SELECTION_CLIPBOARD,
+            Meta.SelectionSourceMemory.new('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('burst ' + __n))));
+            return ++__n < 1000; }); true""")
+    s.wait(lambda: s.eval("__n") >= 1000, "burst", 30)
+    s.wait(lambda: s.previews()[:1] == ["burst 999"], "last content")
+    count = len(s.history())
+    print(f"      1000 changes, {count} recorded")
+
+
+@test()
+def service_dies(s):
+    """Killed, stopped and removed service: the clipboard keeps working, the history comes back."""
+    s.app("writer")
+    s.copy(("text/plain;charset=utf-8", b"before"))
+    wait_history(s, ["before"])
+    os.kill(s.pid(), signal.SIGKILL)
+    s.copy(("text/plain;charset=utf-8", b"while dead"))
+    s.wait(lambda: "while dead" in s.previews(), "recorded after the restart", 15)
+    os.kill(s.pid(), signal.SIGSTOP)
+    s.copy(("text/plain;charset=utf-8", b"while stuck"))
+    s.press("F7")
+    s.press("Control_L", "v")
+    s.wait(lambda: s.text_of("writer") == "while stuck", "paste works without the service")
+    s.press("Super_L", "c")
+    s.wait(s.menu_open, "the menu opens anyway")
+    s.wait(lambda: s.ext("r.view.empty.visible"), "and says what is wrong", 12)
+    s.press("Escape")
+    os.kill(s.pid(), signal.SIGCONT)
+    s.wait(lambda: "while stuck" in s.previews(), "recorded when it goes on", 20)
+
+
+@test(installed=False)
+def service_missing(s):
+    """Only the extension is installed; the service arrives later."""
+    s.app("writer")
+    s.copy(("text/plain;charset=utf-8", b"early"))
+    s.press("Super_L", "c")
+    s.wait(lambda: s.ext("r.service.link") == "missing", "notices")
+    check("not installed" in s.ext("r.view.emptyText.text"), "says so")
+    s.press("Escape")
+    s.install()
+    s.eval("""imports.gi.Gio.DBus.session.call_sync('org.freedesktop.DBus', '/', 'org.freedesktop.DBus',
+        'ReloadConfig', null, null, 0, 2000, null); true""")
+    s.press("Super_L", "c")
+    s.wait(lambda: s.ext("r.service.link") == "ready", "connects", 10)
+    s.wait(lambda: s.previews() == ["early"], "records what is in the clipboard")
+
+
+@test()
+def damaged_database(s):
+    """A damaged database is set aside, not fatal."""
+    s.app("writer")
+    s.copy(("text/plain;charset=utf-8", b"old"))
+    wait_history(s, ["old"])
+    os.kill(s.pid(), signal.SIGKILL)
+    time.sleep(.2)
+    for path in (s.dir / "data/stowage").glob("*.db*"):
+        path.write_bytes(os.urandom(8192))
+    s.copy(("text/plain;charset=utf-8", b"new"))
+    s.wait(lambda: "new" in s.previews(), "goes on", 15)
+    check(list((s.dir / "data/stowage").glob("*damaged*")), "the damaged file is kept")
+
+
+@test()
+def keyboard(s):
+    """Everything without the mouse."""
+    s.app("writer")
+    for i in range(30):
+        s.cli("add", input=f"entry {i}")
+    s.open_menu()
+    s.press("Control_L", "End")
+    s.wait(lambda: s.titles()[-1] == "entry 0", "end of the list")
+    s.press("Control_L", "Home")
+    s.press("Down")
+    s.press("Control_L", "p")
+    s.wait(lambda: s.previews("-f", "pinned") == ["entry 28"], "Ctrl+P pins")
+    s.press("Tab")
+    s.wait(lambda: s.titles() == ["entry 28"], "Tab: only pinned")
+    s.press("Shift_L", "Tab")
+    s.wait(lambda: len(s.titles()) > 5, "back to all")
+    equal(s.titles()[0], "entry 28", "pinned first")
+    s.press("Control_L", "Home")
+    s.press("Down")
+    s.press("Delete")
+    s.wait(lambda: "entry 29" not in s.previews(), "Delete removes")
+    s.press("Control_L", "z")
+    s.wait(lambda: "entry 29" in s.previews(), "Ctrl+Z restores")
+    s.press("Right")
+    s.wait(lambda: s.ext("r.view.details.visible && r.view.details.text.text !== ''"), "Right shows the details")
+    s.press("Escape")
+    s.wait(lambda: not s.ext("r.view.details.visible"), "back")
+    s.type("xyz")
+    s.wait(lambda: s.ext("r.view.empty.visible"), "nothing found")
+    s.press("Escape")
+    s.wait(lambda: len(s.titles()) > 5, "Escape clears the search")
+    s.press("Escape")
+    s.wait(lambda: not s.menu_open(), "Escape closes")
+    s.press("F7")
+    s.type("typed")
+    equal(s.text_of("writer"), "typed", "the app has the keyboard again")
+    s.open_menu()
+    s.press("Control_L", "3")
+    s.wait(lambda: s.text_of("writer") == "typedentry 27", "Ctrl+3 pastes the third entry")
+
+
+@test()
+def clear_current(s):
+    """Deleting what is in the clipboard empties the clipboard too."""
+    s.app("writer")
+    s.copy(("text/plain;charset=utf-8", b"oops"))
+    wait_history(s, ["oops"])
+    s.open_menu()
+    s.press("Delete")
+    wait_history(s, [])
+    s.press("Escape")
+    s.press("F7")
+    s.press("Control_L", "v")
+    time.sleep(.5)
+    equal(s.text_of("writer"), "", "nothing to paste")
+
+
+@test()
+def lock_screen(s):
+    """Lock and unlock: what was copied right before is recorded, nothing breaks."""
+    s.app("writer")
+    for i in range(3):
+        s.copy(("text/plain;charset=utf-8", f"round {i}".encode()))
+        s.eval("Main.sessionMode.pushMode('unlock-dialog'); true")
+        time.sleep(.7)
+        s.eval("Main.sessionMode.popMode('unlock-dialog'); true")
+        time.sleep(.9)
+    s.focus("writer")
+    s.copy(("text/plain;charset=utf-8", b"after"))
+    wait_history(s, ["after", "round 2", "round 1", "round 0"])
+    s.open_menu()
+    equal(s.titles()[0], "after", "the menu works")
+
+
+@test()
+def import_legacy(s):
+    """clipboard-indicator's history: twice, nothing doubles, its files stay."""
+    old = s.dir / "cache/clipboard-indicator@tudmotu.com"
+    old.mkdir()
+    (old / "123").write_bytes(png(40, 40, (1, 2, 3)))
+    registry = ('[{"favorite":true,"mimetype":"text/plain;charset=utf-8","contents":"pinned note"},'
+                '{"favorite":false,"mimetype":"image/png","contents":"/elsewhere/123"},'
+                '{"favorite":false,"mimetype":"text/plain","contents":"plain"}]')
+    (old / "registry.txt").write_text(registry)
+    s.cli("import")
+    s.cli("import")
+    equal([k for _, k, _ in s.history()], ["text*", "text", "image"], "imported once, order kept")
+    equal((old / "registry.txt").read_text(), registry, "source untouched")
+    check((old / "123").exists(), "source picture untouched")
+
+
+def sample_history(s):
+    """Something nice to look at."""
+    for text in (
+        "git log --oneline --graph --all",
+        "Cảm ơn bạn, mình đã nhận được tài liệu và sẽ phản hồi trong hôm nay.",
+        "https://gitlab.gnome.org/GNOME/gnome-shell/-/merge_requests",
+        "#e01b24",
+        "fn main() {\n    println!(\"hello\");\n}",
+        "Họp lúc 14:00, phòng 3B",
+        "192.0.2.17",
+    ):
+        s.cli("add", input=text)
+        time.sleep(.01)
+    s.cli("add", "--mime", "text/uri-list", input="file:///home/user/Documents/B%C3%A1o%20c%C3%A1o%20qu%C3%BD%204.odt\r\n"
+          "file:///home/user/Pictures/logo.svg\r\n")
+    s.cli("add", "--mime", "image/png", input=gradient(640, 400), text=False)
+    s.cli("pin", str(next(i for i, _, p in s.history() if p.startswith("Họp"))))
+
+
+def shots(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    for scheme, value in (("dark", "prefer-dark"), ("light", "prefer-light")):
+        with Session(f"[org/gnome/desktop/interface]\ncolor-scheme='{value}'\naccent-color='blue'\n"
+                     f"[org/gnome/shell/extensions/stowage]\nopen-position='center'") as s:
+            sample_history(s)
+            s.app("writer")
+            s.eval("Main.messageTray.getSources().forEach(x => x.destroy()); true")
+            s.open_menu()
+            s.press("Down")
+            time.sleep(.5)
+            s.screenshot(directory / f"{scheme}.png")
+            s.press("Right")
+            time.sleep(.6)
+            s.screenshot(directory / f"{scheme}-details.png")
+            s.press("Escape")
+            s.type("khong co gi")
+            time.sleep(.5)
+            s.screenshot(directory / f"{scheme}-empty.png")
+            print(f"  {scheme}: {directory}/{scheme}.png", *s.errors(), sep="\n    ")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("tests", nargs="*", metavar="TEST", help=", ".join(TESTS))
+    parser.add_argument("--shots", type=Path)
+    parser.add_argument("--log", action="store_true", help="show the logs of failed tests")
+    args = parser.parse_args()
+    if unknown := set(args.tests) - set(TESTS):
+        parser.error(f"unknown: {', '.join(unknown)}")
+    if args.shots:
+        shots(args.shots.resolve())
+        if not args.tests:
+            return 0
+    failed = []
+    for name in args.tests or TESTS:
+        function, dconf, options = TESTS[name]
+        start = time.monotonic()
+        try:
+            with Session(dconf, **options) as s:
+                try:
+                    function(s)
+                    expected = name.startswith("service_") or name == "damaged_database"
+                    if (errors := s.errors()) and not expected:
+                        raise Failure("errors in the shell log:\n" + "\n".join(errors[:8]))
+                    if fatal := re.search(r"panicked.*", s.log("bus")):
+                        raise Failure(fatal[0])
+                except Exception:
+                    if args.log:
+                        print(s.log()[-3000:], s.log("bus")[-3000:])
+                    raise
+            print(f"ok    {name}  {time.monotonic() - start:.1f} s", flush=True)
+        except Exception as error:
+            failed.append(name)
+            print(f"FAIL  {name}: {error}", flush=True)
+            if not isinstance(error, Failure):
+                traceback.print_exc()
+    print(f"{len(failed)} failed: {', '.join(failed)}" if failed else "all passed")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

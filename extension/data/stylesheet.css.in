@@ -31,7 +31,6 @@
 .stowage-row-box { spacing: 10px; padding: 0 8px; border-radius: 10px; }
 .stowage-row:selected .stowage-row-box { background-color: @hover@; }
 .stowage-row:active .stowage-row-box { background-color: @fill@; }
-.stowage-current .stowage-row-box { box-shadow: inset 3px 0 0 0 -st-accent-color; }
 
 .stowage-tile {
     width: 38px;

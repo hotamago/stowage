@@ -37,7 +37,7 @@ export function kindName(kind: Kind): string {
 /** What the entry is from, how old and how large it is. */
 export function describe(item: Item): string {
     const app = item.app && Shell.AppSystem.get_default().lookup_app(item.app)?.get_name();
-    return [app, formatAge(item.used, Date.now(), _), item.size >= 1000 || item.kind === 'image' ? formatSize(item.size) : '']
+    return [item.current ? _('In the clipboard') : formatAge(item.used, Date.now(), _), app, item.size >= 1000 || item.kind === 'image' ? formatSize(item.size) : '']
         .filter(Boolean).join('  ·  ');
 }
 
@@ -103,7 +103,7 @@ export class Row extends St.Button {
         row.buttons = new St.BoxLayout({style_class: 'stowage-row-buttons', y_align: Clutter.ActorAlign.CENTER});
         row.buttons.add_child(iconButton('view-more-horizontal-symbolic', _('Details'), act(i => actions.details(i))));
         row.buttons.add_child(iconButton('user-trash-symbolic', _('Delete'), act(i => actions.remove(i))));
-        const box = new St.BoxLayout({x_expand: true, style_class: 'stowage-row-box'});
+        const box = new St.BoxLayout({x_expand: true, y_expand: true, style_class: 'stowage-row-box'});
         [row.tile, text, row.buttons, row.pin].forEach(child => box.add_child(child));
         row.set_child(box);
         row.connect('clicked', () => {
@@ -127,9 +127,8 @@ export class Row extends St.Button {
             this.fill(item, query);
         }
         this[selected && item ? 'add_style_pseudo_class' : 'remove_style_pseudo_class']('selected');
-        this.buttons.opacity = selected ? 255 : 0;
-        this.buttons.reactive = selected;
-        this.pin.opacity = selected || item?.pinned ? 255 : 0;
+        this.buttons.visible = selected;
+        this.pin.visible = selected || (item?.pinned ?? false);
         this.paintTile();
     }
 
@@ -142,10 +141,6 @@ export class Row extends St.Button {
         this.accessible_name = item ? `${kindName(item.kind)}: ${item.preview}` : '';
         this.pin[item?.pinned ? 'add_style_pseudo_class' : 'remove_style_pseudo_class']('checked');
         this.pin.accessible_name = item?.pinned ? _('Unpin') : _('Pin');
-        this[item?.current ? 'add_style_class_name' : 'remove_style_class_name']('stowage-current');
-        const lines = item?.kind === 'text' ? 2 : 1;
-        this.title.clutter_text.line_wrap = lines > 1;
-        this.title.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
         this.icon.icon_name = item ? KIND_ICON[item.kind] : '';
         // The value was validated by the service; it is the preview of a color entry.
         const color = item?.kind === 'color' ? parseColor(item.preview) : null;

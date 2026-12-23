@@ -9,14 +9,18 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {log} from './core/log.ts';
+import {Scope} from './core/scope.ts';
 import {Runtime} from './runtime.ts';
 
 export default class StowageExtension extends Extension {
-    private runtime: Runtime | null = null;
+    /** Owns everything Runtime creates, also when its constructor fails half way. */
+    private scope: Scope | null = null;
+    runtime: Runtime | null = null;
 
     override enable(): void {
         try {
-            this.runtime = new Runtime(this);
+            this.scope = new Scope('runtime');
+            this.runtime = new Runtime(this, this.scope);
         } catch (e) {
             log.error('enable', e);
             this.disable();
@@ -25,12 +29,9 @@ export default class StowageExtension extends Extension {
     }
 
     override disable(): void {
-        const runtime = this.runtime;
+        const {scope} = this;
+        this.scope = null;
         this.runtime = null;
-        try {
-            runtime?.destroy();
-        } catch (e) {
-            log.error('disable', e);
-        }
+        scope?.destroy();
     }
 }

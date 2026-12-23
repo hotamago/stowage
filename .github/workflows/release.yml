@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-bin shellcheck gettext zip
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install extension dependencies
+        run: cd extension && npm ci
+      - name: Check the tag matches the version
+        run: scripts/version.sh "$GITHUB_REF_NAME"
+      - name: Check
+        run: CI=true scripts/check.sh
+      - name: Package
+        run: scripts/package-release.sh
+      - name: Create the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --generate-notes --title "Stowage ${GITHUB_REF_NAME#v}"

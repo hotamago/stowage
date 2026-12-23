@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -10,7 +11,7 @@ import {ClipboardWatcher} from './clipboard/watcher.ts';
 import {Paster} from './clipboard/paster.ts';
 import {guard, reportError} from './core/guard.ts';
 import {setDebugLogging} from './core/log.ts';
-import {Scope} from './core/scope.ts';
+import type {Scope} from './core/scope.ts';
 import {Settings} from './core/settings.ts';
 import type {Item} from './lib/item.ts';
 import {SETTINGS, type SettingKey} from './lib/settingsSpec.ts';
@@ -20,7 +21,7 @@ import {HistoryView} from './ui/view.ts';
 
 /** Everything between enable() and disable(). */
 export class Runtime {
-    private readonly scope = new Scope('runtime');
+    private readonly scope: Scope;
     private readonly settings: Settings;
     private readonly service: ServiceClient;
     private readonly watcher: ClipboardWatcher;
@@ -28,7 +29,8 @@ export class Runtime {
     private readonly indicator: Indicator;
     private readonly view: HistoryView;
 
-    constructor(extension: Extension) {
+    constructor(extension: Extension, scope: Scope) {
+        this.scope = scope;
         this.settings = new Settings(extension.getSettings());
         setDebugLogging(this.settings.get('debug-logging'));
 
@@ -50,7 +52,6 @@ export class Runtime {
             setPrivate: on => this.settings.setBoolean('private-mode', on),
             isPrivate: () => this.isPrivate(),
             confirmClear: () => this.settings.get('confirm-clear'),
-            close: () => this.close(),
         });
         const menu = this.indicator.popup;
         menu.box.add_child(this.view);
@@ -63,6 +64,11 @@ export class Runtime {
             }
         });
         this.scope.connect(menu, 'menu-closed', () => this.view.deactivate());
+        // The menu manager closes on Escape before any actor sees the key. It
+        // gets connected by addToStatusArea() below, so this handler comes first.
+        this.scope.connect(menu.actor, 'captured-event', (_a: unknown, event: Clutter.Event) =>
+            event.type() === Clutter.EventType.KEY_PRESS && event.get_key_symbol() === Clutter.KEY_Escape && this.view.back(),
+        false);
 
         this.indicator.container.visible = this.settings.get('show-indicator');
         Main.panel.addToStatusArea(extension.uuid, this.indicator);
@@ -70,10 +76,6 @@ export class Runtime {
         this.bindKey('toggle-private-mode', () => this.settings.setBoolean('private-mode', !this.isPrivate()));
         this.settings.watch(this.scope, keys => this.settingsChanged(keys));
         this.showState();
-    }
-
-    destroy(): void {
-        this.scope.destroy();
     }
 
     private isPrivate(): boolean {

@@ -48,7 +48,8 @@ export class Paster {
         const app = Shell.WindowTracker.get_default().focus_app;
         const info = app?.get_app_info();
         const id = app?.get_id() || global.display.focus_window?.get_wm_class() || '';
-        const keys = KEYS[pasteCombo(kind, info?.get_categories() ?? null, id)];
+        const terminal = Main.inputMethod.content_purpose === Clutter.InputContentPurpose.TERMINAL;
+        const keys = KEYS[terminal ? 'ctrl-shift-v' : pasteCombo(kind, info?.get_categories() ?? null, id)];
         this.device ??= global.stage.context.get_backend().get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
         const send = (key: number, state: Clutter.KeyState) =>

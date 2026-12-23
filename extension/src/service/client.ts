@@ -176,10 +176,10 @@ export class ServiceClient {
         const {value, fds} = await this.call('BeginCapture',
             new GLib.Variant('(assb)', [mimetypes, appId, resync]), '(tsasah)');
         const [capture, , wanted, handles] = value.deepUnpack() as [number, string, string[], number[]];
-        const formats = wanted.map((mime, i) => ({
-            mime,
-            pipe: GioUnix.OutputStream.new(fds!.get(handles[i]), true),
-        }));
+        // Taken out of the list: a copy left in there would keep the pipe open
+        // until the garbage collector runs, and the service waiting for its end.
+        const pipes = fds?.steal_fds() ?? [];
+        const formats = wanted.map((mime, i) => ({mime, pipe: GioUnix.OutputStream.new(pipes[handles[i]], true)}));
         return {capture, formats};
     }
 
@@ -232,7 +232,7 @@ export class ServiceClient {
     async open(id: number, rich: boolean): Promise<{mime: string; bytes: GLib.Bytes}> {
         const {value, fds} = await this.call('Open', new GLib.Variant('(tbb)', [id, rich, true]), '(sth)', 15_000);
         const [mime, , handle] = value.deepUnpack() as [string, number, number];
-        const fd = fds!.get(handle);
+        const fd = fds!.steal_fds()[handle];
         try {
             return {mime, bytes: GLib.MappedFile.new_from_fd(fd, false).get_bytes()};
         } finally {

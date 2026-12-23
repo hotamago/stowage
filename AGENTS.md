@@ -14,7 +14,7 @@ Clipboard history for **GNOME Shell 50** on Wayland, in two parts:
 scripts/check.sh                  # everything CI runs
 cargo test --workspace            # Rust
 cd extension && npm ci && npm run ci   # types, unit tests, build into extension/dist
-scripts/headless-test.sh          # real copy and paste in a private headless GNOME Shell
+tests/headless/run                # real apps, real copy and paste in an invisible GNOME Shell
 ```
 
 ## Rules

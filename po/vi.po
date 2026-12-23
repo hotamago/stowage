@@ -1,0 +1,278 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: stowage\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-23 20:00+0700\n"
+"Last-Translator: hotamago\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Just now"
+msgstr "Vừa xong"
+
+#, javascript-format
+msgid "%d min ago"
+msgstr "%d phút trước"
+
+#, javascript-format
+msgid "%d h ago"
+msgstr "%d giờ trước"
+
+#, javascript-format
+msgid "%d d ago"
+msgstr "%d ngày trước"
+
+msgid "General"
+msgstr "Chung"
+
+msgid "Opening"
+msgstr "Mở bảng"
+
+msgid "Open Clipboard History"
+msgstr "Mở lịch sử clipboard"
+
+msgid "Opens at"
+msgstr "Mở tại"
+
+msgid "Mouse pointer"
+msgstr "Con trỏ chuột"
+
+msgid "Screen center"
+msgstr "Giữa màn hình"
+
+msgid "Top bar icon"
+msgstr "Biểu tượng trên thanh trên"
+
+msgid "Show the top bar icon"
+msgstr "Hiện biểu tượng trên thanh trên"
+
+msgid "Choosing an entry"
+msgstr "Khi chọn một mục"
+
+msgid "Paste after choosing an entry"
+msgstr "Dán luôn sau khi chọn"
+
+msgid "Presses the paste shortcut of the focused app"
+msgstr "Bấm phím dán của ứng dụng đang dùng"
+
+msgid "Move used entries to the top"
+msgstr "Đưa mục vừa dùng lên đầu"
+
+msgid "Keep pinned entries first"
+msgstr "Luôn để mục ghim ở trên"
+
+msgid "History"
+msgstr "Lịch sử"
+
+msgid "Service"
+msgstr "Dịch vụ"
+
+msgid "The disk is full or not writable. New entries are kept in memory only."
+msgstr "Ổ đĩa đầy hoặc không ghi được. Mục mới chỉ giữ trong bộ nhớ."
+
+msgid "Limits"
+msgstr "Giới hạn"
+
+msgid "Maximum entries"
+msgstr "Số mục tối đa"
+
+msgid "Total storage (MiB)"
+msgstr "Tổng dung lượng (MiB)"
+
+msgid "Maximum entry size (MiB)"
+msgstr "Dung lượng tối đa mỗi mục (MiB)"
+
+msgid "Expire after (days)"
+msgstr "Tự xoá sau (ngày)"
+
+msgid "0 keeps them forever"
+msgstr "0 là giữ mãi"
+
+msgid "Contents"
+msgstr "Nội dung"
+
+msgid "Record images"
+msgstr "Lưu ảnh"
+
+msgid "Record formatted text"
+msgstr "Lưu chữ có định dạng"
+
+msgid "Ask before clearing the history"
+msgstr "Hỏi lại trước khi xoá lịch sử"
+
+msgid "Import"
+msgstr "Nhập"
+
+msgid "Clipboard Indicator"
+msgstr "Clipboard Indicator"
+
+msgid "Privacy"
+msgstr "Riêng tư"
+
+msgid "Private mode"
+msgstr "Chế độ riêng tư"
+
+msgid "Toggle Private Mode"
+msgstr "Bật tắt chế độ riêng tư"
+
+msgid "Contents marked as secret by password managers are never recorded."
+msgstr ""
+"Nội dung được trình quản lý mật khẩu đánh dấu bí mật không bao giờ được lưu."
+
+msgid "Advanced"
+msgstr "Nâng cao"
+
+msgid "Debug logging"
+msgstr "Ghi log gỡ lỗi"
+
+msgid "Never record from these apps"
+msgstr "Không lưu từ các ứng dụng này"
+
+msgid "Add app…"
+msgstr "Thêm ứng dụng…"
+
+msgid "Remove"
+msgstr "Bỏ"
+
+msgid "Add app"
+msgstr "Thêm ứng dụng"
+
+msgid "Search apps"
+msgstr "Tìm ứng dụng"
+
+msgid "Disabled"
+msgstr "Đã tắt"
+
+msgid "Press the new shortcut"
+msgstr "Bấm phím tắt mới"
+
+msgid "Escape cancels. BackSpace disables."
+msgstr "Escape để huỷ. BackSpace để tắt phím tắt."
+
+#, javascript-format
+msgid "%d entries, %d pinned, %s used"
+msgstr "%d mục, %d mục ghim, đã dùng %s"
+
+msgid "The stowage service is not running"
+msgstr "Dịch vụ stowage không chạy"
+
+msgid "Install it from github.com/hotamago/stowage, then log in again"
+msgstr "Cài từ github.com/hotamago/stowage rồi đăng nhập lại"
+
+#, javascript-format
+msgid "%d entries imported, %d skipped"
+msgstr "Đã nhập %d mục, bỏ qua %d"
+
+#, javascript-format
+msgid "Import failed: %s"
+msgstr "Không nhập được: %s"
+
+msgid "Back"
+msgstr "Quay lại"
+
+msgid "With formatting"
+msgstr "Giữ định dạng"
+
+msgid "Use"
+msgstr "Dùng"
+
+msgid "Text"
+msgstr "Chữ"
+
+msgid "Link"
+msgstr "Liên kết"
+
+msgid "Color"
+msgstr "Màu"
+
+msgid "Files"
+msgstr "Tệp"
+
+msgid "Image"
+msgstr "Ảnh"
+
+msgid "In the clipboard"
+msgstr "Đang trong clipboard"
+
+msgid "Pin"
+msgstr "Ghim"
+
+msgid "Details"
+msgstr "Chi tiết"
+
+msgid "Delete"
+msgstr "Xoá"
+
+msgid "Unpin"
+msgstr "Bỏ ghim"
+
+msgid "Search the clipboard history"
+msgstr "Tìm trong lịch sử clipboard"
+
+msgid "All"
+msgstr "Tất cả"
+
+msgid "Pinned"
+msgstr "Đã ghim"
+
+msgid "Links"
+msgstr "Liên kết"
+
+msgid "Images"
+msgstr "Ảnh"
+
+msgid "Clear history"
+msgstr "Xoá lịch sử"
+
+msgid "Settings"
+msgstr "Cài đặt"
+
+msgid ""
+"The stowage service is not installed.\n"
+"Get it from github.com/hotamago/stowage"
+msgstr ""
+"Chưa cài dịch vụ stowage.\n"
+"Tải tại github.com/hotamago/stowage"
+
+msgid ""
+"The stowage service does not answer.\n"
+"Trying again…"
+msgstr ""
+"Dịch vụ stowage không trả lời.\n"
+"Đang thử lại…"
+
+msgid "Nothing found"
+msgstr "Không tìm thấy gì"
+
+msgid "Private mode is on: nothing is recorded"
+msgstr "Đang ở chế độ riêng tư: không lưu gì"
+
+msgid "What you copy appears here"
+msgstr "Những gì bạn chép sẽ hiện ở đây"
+
+msgid "Clear everything that is not pinned?"
+msgstr "Xoá mọi mục không ghim?"
+
+msgid "Cancel"
+msgstr "Huỷ"
+
+msgid "Clear"
+msgstr "Xoá hết"
+
+msgid "Deleted"
+msgstr "Đã xoá"
+
+msgid "Undo"
+msgstr "Hoàn tác"
+
+msgid "Disk full: new entries are kept in memory only"
+msgstr "Ổ đĩa đầy: mục mới chỉ giữ trong bộ nhớ"
+
+#, javascript-format
+msgid "%d entry"
+msgid_plural "%d entries"
+msgstr[0] "%d mục"

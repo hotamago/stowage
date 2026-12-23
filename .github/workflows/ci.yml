@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-bin shellcheck gettext
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install extension dependencies
+        run: cd extension && npm ci
+      - name: Check
+        run: CI=true scripts/check.sh
+
+  headless:
+    runs-on: ubuntu-24.04
+    # The runner image has no GNOME 50: the invisible shell runs in the release that ships it.
+    container: ubuntu:26.04
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git build-essential gnome-shell gjs \
+            gir1.2-gtk-4.0 dbus-daemon libglib2.0-bin gettext nodejs npm python3 procps adwaita-icon-theme fonts-cantarell
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: |
+          cargo build --release --locked
+          cd extension && npm ci && npm run build
+      - name: End-to-end tests
+        run: |
+          useradd --create-home tester
+          chown -R tester "$GITHUB_WORKSPACE"
+          runuser -u tester -- tests/headless/run --log --shots screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
