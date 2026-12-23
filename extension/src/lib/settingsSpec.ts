@@ -41,7 +41,7 @@ export const SETTINGS = {
     'max-total-size': {type: 'i', default: 256, min: 16, max: 4096,
         service: {key: 'max-total-bytes', type: 't', factor: MIB},
         summary: 'Space the history may use (MiB)'},
-    'max-item-size': {type: 'i', default: 64, min: 1, max: 512,
+    'max-item-size': {type: 'i', default: 64, min: 1, max: 256,
         service: {key: 'max-item-bytes', type: 't', factor: MIB},
         summary: 'Contents larger than this are not recorded (MiB)'},
     'expire-days': {type: 'i', default: 0, min: 0, max: 365, service: {key: 'expire-days', type: 'u'},

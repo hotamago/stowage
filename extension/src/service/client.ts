@@ -147,7 +147,8 @@ export class ServiceClient {
 
     private explain(method: string, error: unknown): ServiceError {
         const e = error as GLib.Error;
-        const message = `${method}: ${e.message}`;
+        // "GDBus.Error:org.freedesktop.DBus.Error.Failed: the disk is full" → "the disk is full"
+        const message = `${method}: ${e.message.replace(/^GDBus\.Error:[\w.]+: /, '')}`;
         const is = (code: number) => e.matches?.(Gio.dbus_error_quark(), code) ?? false;
         if (e.matches?.(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED))
             return new ServiceError('cancelled', message);

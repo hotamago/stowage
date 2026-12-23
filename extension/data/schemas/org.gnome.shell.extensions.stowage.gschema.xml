@@ -54,7 +54,7 @@
       <summary>Space the history may use (MiB)</summary>
     </key>
     <key name="max-item-size" type="i">
-      <range min="1" max="512"/>
+      <range min="1" max="256"/>
       <default>64</default>
       <summary>Contents larger than this are not recorded (MiB)</summary>
     </key>

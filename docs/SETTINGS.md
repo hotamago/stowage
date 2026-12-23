@@ -17,7 +17,7 @@ unknown words fall back to the default.
 | `confirm-clear` | bool | `true` |  | Ask before clearing the history |
 | `max-entries` | int | `500` | 10 – 10000 | How many entries to keep (pinned entries are always kept) |
 | `max-total-size` | int | `256` | 16 – 4096 | Space the history may use (MiB) |
-| `max-item-size` | int | `64` | 1 – 512 | Contents larger than this are not recorded (MiB) |
+| `max-item-size` | int | `64` | 1 – 256 | Contents larger than this are not recorded (MiB) |
 | `expire-days` | int | `0` | 0 – 365 | Forget unpinned entries after this many days (0 = never) |
 | `record-images` | bool | `true` |  | Record images |
 | `record-rich-text` | bool | `true` |  | Record the formatting of copied text |
