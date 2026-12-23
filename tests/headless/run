@@ -381,6 +381,9 @@ def undo(s):
     s.wait(lambda: len(s.titles()) == 6, "the first one too")
     equal(s.ext("r.view.pager.get(r.view.list.selected).preview"), "entry 4", "what came back is selected")
     check(not s.ext("r.view.undoButton.visible"), "nothing left to undo")
+    s.ext("(r.view.select(3), r.view.changed(), r.indicator.popup.close(0), 1)")
+    s.open_menu()
+    equal(s.ext("r.view.list.selected"), 0, "closed while the list was loading: the next time starts at the top")
 
 
 @test()

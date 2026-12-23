@@ -281,10 +281,12 @@ export class HistoryView extends St.BoxLayout {
 
     private reload(keep: boolean): void {
         const {query, filter} = this;
-        if (keep)
+        if (keep) {
             this.keepId ||= this.pager.get(this.list.selected)?.id ?? 0;
-        else
+        } else {
+            this.keepId = 0;
             this.list.selected = 0;
+        }
         this.pager.reset((offset, limit) => this.service.list(query, filter, offset, limit), keep,
             keep ? this.list.selected : 0, keep ? this.list.pageRows : 1);
     }
