@@ -13,6 +13,10 @@ BUS = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration
 </policy></busconfig>"""
 
 
+# mutter 50 prints this now and then when a window opens, also in sessions without any extension.
+MUTTER_NOISE = re.compile(r"meta_window_set_stack_position_no_sync: assertion 'window->stack_position >= 0' failed")
+
+
 class Failure(Exception):
     pass
 
@@ -260,4 +264,4 @@ class Session:
         """Complaints in the shell log, except about system services this session does not have."""
         return sorted({line[:300] for line in self.log().splitlines()
                        if re.search(r"JS ERROR|CRITICAL|had error|Unhandled promise|\[stowage\]", line, re.I)
-                       and "ServiceUnknown" not in line})
+                       and "ServiceUnknown" not in line and not MUTTER_NOISE.search(line)})
