@@ -1,0 +1,70 @@
+# D-Bus contract
+
+The extension and the command line talk to the service through this interface
+only. Change this file and the code together. An incompatible change gets a new
+interface name (`Stowage2`).
+
+| | |
+|---|---|
+| Bus | session |
+| Name | `io.github.hotamago.Stowage` (activatable, started by systemd) |
+| Object | `/io/github/hotamago/Stowage` |
+| Interface | `io.github.hotamago.Stowage1` |
+
+## Recording
+
+The shell reads the clipboard; the service decides what is worth reading.
+
+1. `BeginCapture(as mimetypes, s app_id, s app_name, b resync) → (t capture, s verdict, as wanted, ah pipes)`
+   - `verdict` is `take`, or why nothing is read: `secret`, `excluded`, `unsupported`. Then `capture` is 0 and the
+     lists are empty.
+   - `pipes[i]` is the write end of a pipe for `wanted[i]`. The caller streams the format into it and closes it.
+     The service closes its end when the content is over the size limit, so the caller sees "broken pipe".
+   - `resync` is true when the caller records what already was in the clipboard (after unlock, after the service
+     restarted). An entry that exists already keeps its place then.
+2. `FinishCapture(t capture, ab complete) → (t entry, s outcome)`
+   - `complete[i]` says whether the transfer of `wanted[i]` ended without an error. Without a complete primary
+     format (`wanted[0]`) nothing is stored.
+   - `outcome`: `added`, `known` (entry existed), `empty`, `too-large`, `incomplete`. `entry` is 0 if nothing is stored.
+   - Captures that are not finished within 60 seconds are dropped.
+
+## Reading
+
+- `List(s query, s filter, u offset, u limit) → (u total, t revision, a(tsssbxtuubb) items)`
+  - `filter`: `all`, `pinned`, `text` (text and colors), `links`, `images`, `files`. `limit` is at most 200.
+  - Search ignores case and diacritics. Every word of `query` has to match.
+  - Item: id, kind (`text`, `link`, `color`, `files`, `image`), preview (one line), app id, pinned,
+    last use (ms since 1970), size in bytes, width, height (0 if not an image), rich (has HTML), current (is what
+    the clipboard holds now).
+- `Tiles(at ids, u width, u height) → a(tay)`: RGBA pixels (`width * height * 4` bytes) of image entries, cut to fill
+  the tile. Entries without a picture are left out. At most 32 ids, sides at most 1024.
+- `Picture(t id, u max_width, u max_height) → (u width, u height, ay rgba)`: the whole image fitted into the box.
+- `Text(t id, u max_chars) → (s text, b complete)`: text of an entry for the preview.
+- `Open(t id, b rich, b use) → (s mimetype, t size, h content)`: sealed, readable descriptor with the content. `rich`
+  asks for HTML when there is any. `use` marks the entry as the current clipboard content and as just used.
+
+## Changing
+
+- `SetPinned(at ids, b pinned)`
+- `Delete(at ids) → (u deleted, b current)`: `current` is true when the clipboard still holds one of them. Deleted
+  entries can be restored for 15 seconds, then their data is wiped.
+- `Clear(b pinned_too) → (u deleted, b current)`: same, for the whole history.
+- `Undo() → u`: restores what the last `Delete` or `Clear` removed.
+- `Configure(a{sv} config)`: `max-entries` u, `max-total-bytes` t, `max-item-bytes` t, `expire-days` u,
+  `pinned-first` b, `move-to-top` b, `images` b, `rich-text` b, `excluded-apps` as. Missing keys keep their value.
+  The service remembers the result.
+- `ImportClipboardIndicator(s directory) → (u added, u skipped)`: `directory` empty means the default
+  cache directory of that extension. Running it again adds nothing twice, and does not bring back what the user
+  deleted here.
+
+## State
+
+- `Status() → a{sv}`: `version` s, `revision` t, `entries` u, `pinned` u, `bytes` t, `health` s, `path` s.
+  - `health`: `ok`; `memory` (the disk is full or not writable: new entries are kept in memory and saved as soon as
+    it works again); `recovered` (the database was damaged and rebuilt since the service started).
+- Signal `Changed(t revision, s health)`: the list changed. Never carries clipboard content.
+
+## Errors
+
+`org.freedesktop.DBus.Error.InvalidArgs` for bad arguments, `...FileNotFound` when an entry or its content is gone,
+`...Failed` for everything else.

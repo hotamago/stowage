@@ -1,0 +1,11 @@
+{
+  "uuid": "stowage@hotamago.github.io",
+  "name": "Stowage",
+  "description": "Clipboard history that stays fast: text, rich text, links, colors, images and files, with search, pins and private mode. Needs the stowage service (see the homepage).",
+  "shell-version": ["50"],
+  "session-modes": ["user"],
+  "settings-schema": "org.gnome.shell.extensions.stowage",
+  "gettext-domain": "stowage",
+  "url": "https://github.com/hotamago/stowage",
+  "version-name": "0.1.0"
+}
