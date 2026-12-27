@@ -7,5 +7,5 @@
   "settings-schema": "org.gnome.shell.extensions.stowage",
   "gettext-domain": "stowage",
   "url": "https://github.com/hotamago/stowage",
-  "version-name": "0.1.0"
+  "version-name": "0.2.0"
 }

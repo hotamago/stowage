@@ -10,6 +10,7 @@ use zbus::{OwnedFd, OwnedVariant, fdo, interface};
 
 use crate::service::{Service, now_ms};
 use crate::system;
+use crate::view::{SIDE, ViewError};
 
 pub const NAME: &str = "io.github.hotamago.Stowage";
 pub const PATH: &str = "/io/github/hotamago/Stowage";
@@ -28,6 +29,17 @@ fn failed(e: StoreError) -> fdo::Error {
 
 fn invalid(message: impl Into<String>) -> fdo::Error {
     fdo::Error::InvalidArgs(message.into())
+}
+
+fn view_failed(e: ViewError) -> fdo::Error {
+    match e {
+        ViewError::NoView => invalid("no such view"),
+        ViewError::NotImage => invalid("not an image"),
+        ViewError::Empty => invalid("nothing left of the area"),
+        ViewError::NotFound => fdo::Error::FileNotFound("no such entry, or its content is gone".into()),
+        ViewError::Decode => fdo::Error::Failed("cannot decode the image".into()),
+        ViewError::Failed(message) => fdo::Error::Failed(message),
+    }
 }
 
 fn apply(config: &mut Config, changes: HashMap<String, OwnedVariant>) -> fdo::Result<()> {
@@ -144,12 +156,33 @@ impl Stowage {
         }
         let render = move || {
             let bytes = content.into_bytes().ok()?;
-            let info = picture::probe(std::io::Cursor::new(&bytes))?;
-            picture::render(std::io::Cursor::new(&bytes), &info, max)
+            picture::render(std::io::Cursor::new(bytes), max)
         };
         let image = tokio::task::spawn_blocking(render).await.ok().flatten();
         let image = image.ok_or_else(|| fdo::Error::Failed("cannot decode the image".into()))?;
         Ok((image.width(), image.height(), image.into_raw()))
+    }
+
+    async fn begin_view(&self) -> fdo::Result<(u64, u64, OwnedFd)> {
+        let (view, size, pixels) =
+            self.0.begin_view().await.map_err(|e| fdo::Error::Failed(e.to_string()))?;
+        Ok((view, size, pixels.into()))
+    }
+
+    async fn view_picture(
+        &self,
+        view: u64,
+        id: u64,
+        area: (u32, u32, u32, u32),
+        max: (u32, u32),
+    ) -> fdo::Result<(u32, u32, u32, u32)> {
+        let max = (max.0.clamp(1, SIDE), max.1.clamp(1, SIDE));
+        self.0.view_picture(view, id, area, max).await.map_err(view_failed)
+    }
+
+    async fn end_view(&self, view: u64) -> fdo::Result<()> {
+        self.0.end_view(view).await;
+        Ok(())
     }
 
     async fn text(&self, id: u64, max_chars: u32) -> fdo::Result<(String, bool)> {

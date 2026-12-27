@@ -1,6 +1,7 @@
 /* Built twice (dark and light) by tools/build.mjs, which fills in @name@. */
 
-.stowage-menu .popup-menu-content { padding: 10px 0 0; }
+/* ui/surface.ts paints the background with this color and the transparency from the settings. */
+.stowage-menu .popup-menu-content { padding: 10px 0 0; -stowage-surface: @surface@; }
 
 .stowage-view { spacing: 0; }
 
@@ -110,3 +111,25 @@
 
 .stowage-keys { padding: 10px 14px; spacing: 7px; }
 .stowage-key { padding: 2px 8px; border-radius: 6px; font-size: 0.82em; color: @text@; background-color: @fill@; }
+.stowage-picture-mark { margin: 8px; padding: 8px; icon-size: 16px; border-radius: 999px; color: #ffffff; background-color: rgba(20, 20, 22, 0.78); }
+
+/* The viewer is dark in both variants: a picture looks best on it, and it covers the whole monitor. */
+.stowage-viewer { background-color: rgba(18, 18, 20, 0.96); }
+.stowage-viewer-paper { background-image: url("icons/checks.svg"); background-repeat: repeat; background-size: 20px 20px; }
+.stowage-viewer-message { color: rgba(255, 255, 255, 0.8); font-size: 1.1em; }
+.stowage-viewer-bar {
+    margin: 16px;
+    padding: 6px 8px;
+    spacing: 2px;
+    border-radius: 999px;
+    color: #ffffff;
+    background-color: rgba(46, 46, 50, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.stowage-viewer-info { padding: 6px 16px; font-size: 0.9em; color: rgba(255, 255, 255, 0.8); }
+.stowage-viewer-number { min-width: 3.6em; text-align: center; font-feature-settings: "tnum"; }
+.stowage-viewer-line { width: 1px; height: 20px; margin: 0 6px; background-color: rgba(255, 255, 255, 0.16); }
+.stowage-viewer .stowage-icon-button { padding: 9px; color: rgba(255, 255, 255, 0.85); }
+.stowage-viewer .stowage-icon-button:hover, .stowage-viewer .stowage-icon-button:focus { color: #ffffff; background-color: rgba(255, 255, 255, 0.14); }
+.stowage-viewer-use { padding: 6px 16px; margin: 0 4px; border-radius: 999px; color: -st-accent-fg-color; background-color: -st-accent-color; }
+.stowage-viewer-use:hover, .stowage-viewer-use:focus { background-color: st-lighten(-st-accent-color, 6%); }

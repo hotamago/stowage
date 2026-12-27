@@ -116,6 +116,18 @@ msgstr ""
 msgid "Show the top bar icon"
 msgstr ""
 
+msgid "Appearance"
+msgstr ""
+
+msgid "Transparency"
+msgstr ""
+
+msgid "How much of the windows behind shows through the history"
+msgstr ""
+
+msgid "Solid"
+msgstr ""
+
 msgid "Choosing an entry"
 msgstr ""
 
@@ -231,6 +243,9 @@ msgstr ""
 
 #, javascript-format
 msgid "Import failed: %s"
+msgstr ""
+
+msgid "View the picture"
 msgstr ""
 
 msgid "Paste"
@@ -373,4 +388,40 @@ msgid "Pin or unpin"
 msgstr ""
 
 msgid "Clear all but the pinned"
+msgstr ""
+
+msgid "Picture"
+msgstr ""
+
+msgid "Previous picture"
+msgstr ""
+
+msgid "Next picture"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Whole picture"
+msgstr ""
+
+msgid "Original size"
+msgstr ""
+
+msgid "Rotate left"
+msgstr ""
+
+msgid "Rotate right"
+msgstr ""
+
+msgid "Mirror"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "This picture cannot be shown"
 msgstr ""

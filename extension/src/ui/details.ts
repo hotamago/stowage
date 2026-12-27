@@ -19,6 +19,8 @@ export interface DetailsActions {
     choose(item: Item, rich: boolean): void;
     /** Choosing pastes, not just copies. */
     pastes(): boolean;
+    /** Show the picture on the whole monitor. */
+    view(item: Item): void;
 }
 
 /** One entry as large as it fits: the picture, the text, the color. Or the list of shortcuts. */
@@ -36,7 +38,7 @@ export class Details extends St.BoxLayout {
     private title!: St.Label;
     private info!: St.Label;
     private text!: St.Label;
-    private picture!: St.Widget;
+    private picture!: St.Button;
     private keys!: St.BoxLayout;
     private scroll!: St.ScrollView;
     private footer!: St.BoxLayout;
@@ -67,7 +69,18 @@ export class Details extends St.BoxLayout {
         view.text.clutter_text.line_wrap = true;
         view.text.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
         view.text.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
-        view.picture = new St.Widget({x_expand: true, y_expand: true, x_align: CENTER, y_align: CENTER});
+        view.picture = new St.Button({x_expand: true, y_expand: true, x_align: CENTER, y_align: CENTER, track_hover: true});
+        const mark = new St.Icon({
+            icon_name: 'zoom-in-symbolic', style_class: 'stowage-picture-mark', visible: false,
+            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.END, x_expand: true, y_expand: true,
+        });
+        view.picture.set_child(mark);
+        view.picture.connect('notify::hover', () => {
+            const {hover, width, height} = view.picture;
+            // It would cover a small picture.
+            mark.visible = hover && Math.min(width, height) >= 96;
+        });
+        view.picture.connect('clicked', () => view.item && callbacks.view(view.item));
         view.keys = new St.BoxLayout({orientation: VERTICAL, x_expand: true, style_class: 'stowage-keys', visible: false});
         const body = new St.BoxLayout({orientation: VERTICAL, x_expand: true, y_expand: true});
         [view.picture, view.text, view.keys].forEach(child => body.add_child(child));
@@ -118,6 +131,7 @@ export class Details extends St.BoxLayout {
             this.picture.set_size(Math.round(width * fit), Math.round(height * fit));
             this.picture.set_content(pictureContent(rgba, width, height));
             this.picture.style_class = 'stowage-picture';
+            this.offer(true);
             this.picture.y_expand = true;
             this.picture.show();
             return;
@@ -131,6 +145,7 @@ export class Details extends St.BoxLayout {
             this.picture.set_size(maxWidth, Math.round(maxHeight / 3));
             this.picture.style = this.tile.style;
             this.picture.style_class = 'stowage-swatch';
+            this.offer(false);
             this.picture.y_expand = false;
             this.picture.show();
         }
@@ -139,6 +154,13 @@ export class Details extends St.BoxLayout {
         this.text.style_class = `stowage-details-text${bodyStyle(item, color ? '' : shown)}`;
         this.text.clutter_text.set_markup(bodyMarkup(item, shown, GLib.get_home_dir()));
         this.text.show();
+    }
+
+    /** Whether a click enlarges it: a picture, not the swatch of a color. */
+    private offer(on: boolean): void {
+        this.picture.reactive = on;
+        this.picture.cursor_type = on ? Clutter.CursorType.POINTER : Clutter.CursorType.INHERIT;
+        this.picture.accessible_name = on ? _('View the picture') : '';
     }
 
     private head(item: Item): void {

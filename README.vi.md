@@ -8,10 +8,14 @@ Lịch sử clipboard cho GNOME Shell 50: nhanh, riêng tư, không làm phiền
   hiện hai lần.
 - **Nhìn là nhận ra**: mã nguồn, câu lệnh, địa chỉ, liên kết, tệp mỗi loại một dấu hiệu; mục đang chọn hiện đầy đủ bên
   cạnh: ảnh lớn, từng dòng mã, màu thật.
+- **Xem ảnh cho kỹ**: bấm vào ảnh là mở ra cả màn hình để phóng to, kéo, xoay và lướt qua mọi ảnh đã chép. Ảnh 100
+  megapixel cũng mượt như ảnh nhỏ.
 - **Gõ là tìm**, không cần dấu: `tieng viet` ra "Tiếng Việt".
 - **Dán luôn**: Enter, bấm chuột hoặc bấm số của mục là dán vào cửa sổ đang dùng, đúng phím dán của cửa sổ đó, kể cả terminal.
 - **Riêng tư**: nội dung được trình quản lý mật khẩu đánh dấu không bao giờ được lưu; chế độ riêng tư và ứng dụng bị
   loại thì không lưu gì; file chỉ mình bạn đọc được; mục đã xoá được xoá sạch khỏi ổ đĩa.
+- **Nền nào cũng đọc được**: bảng lịch sử có nền riêng, nên vẫn rõ chữ khi theme hoặc Blur my Shell làm menu trong suốt.
+  Trong suốt nhiều hay ít là do bạn chỉnh.
 - **Không làm khựng máy**: lưu trữ, tìm kiếm và xử lý ảnh nằm ở một dịch vụ riêng. Dịch vụ chết, đĩa đầy, dữ liệu
   hỏng hay chép 40 MiB chữ thì GNOME vẫn chạy và thứ vừa chép vẫn còn trong clipboard.
 
@@ -47,6 +51,7 @@ Gỡ bằng `scripts/uninstall.sh`; thêm `--purge` để xoá cả lịch sử.
 | Lên, Xuống, Page Up, Page Down, Ctrl+Home, Ctrl+End | Di chuyển |
 | Tab, Shift+Tab | Tất cả, đã ghim, chữ, liên kết, ảnh, tệp |
 | Phải, Trái | Vào bản xem trước để cuộn, quay lại |
+| Ctrl+O, hoặc bấm vào ảnh xem trước | Xem ảnh |
 | Ctrl+P | Ghim |
 | Delete, Ctrl+Shift+Delete | Xoá mục, hoặc xoá hết trừ mục ghim |
 | Ctrl+Z | Hoàn tác từng bước (mỗi bước trong 15 giây) |
@@ -54,4 +59,16 @@ Gỡ bằng `scripts/uninstall.sh`; thêm `--purge` để xoá cả lịch sử.
 | F1 | Xem các phím này |
 | Esc | Lùi một bước: xem trước, tìm kiếm, bảng |
 
-Phím tắt, giới hạn và các lựa chọn khác nằm trong cửa sổ cài đặt (biểu tượng bánh răng).
+Trong trình xem ảnh:
+
+| Phím | |
+|---|---|
+| Lăn chuột, chụm hai ngón, + và − | Phóng to, thu nhỏ |
+| 0, 1, bấm đúp | Cả ảnh, kích thước gốc, đổi qua lại |
+| Kéo chuột, phím mũi tên | Di chuyển ảnh lớn hơn màn hình |
+| Trái, Phải, Page Up, Page Down | Ảnh trước, ảnh sau |
+| R, Shift+R, H, V | Xoay phải, xoay trái, lật ngang, lật dọc |
+| Enter, Delete, Z | Dán, xoá, hoàn tác |
+| Esc, hoặc bấm ra ngoài ảnh | Về bảng lịch sử |
+
+Phím tắt, độ trong suốt, giới hạn và các lựa chọn khác nằm trong cửa sổ cài đặt (biểu tượng bánh răng).

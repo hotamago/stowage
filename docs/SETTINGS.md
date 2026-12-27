@@ -10,6 +10,7 @@ unknown words fall back to the default.
 | `toggle-private-mode` | list | `[]` |  | Shortcut that switches private mode on and off |
 | `open-position` | enum | `'pointer'` | `pointer`, `center`, `panel` | Where the shortcut opens the history |
 | `show-preview` | bool | `true` |  | Show the selected entry next to the list |
+| `transparency` | int | `0` | 0 – 100 | How much shows through the background of the history (%, 0 = solid) |
 | `show-indicator` | bool | `true` |  | Show the icon in the top bar |
 | `paste-on-select` | bool | `true` |  | Paste into the focused window right after choosing an entry |
 | `private-mode` | bool | `false` |  | Do not record anything while this is on |

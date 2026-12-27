@@ -16,6 +16,7 @@ import {ownIcon} from './icons.ts';
 import {HistoryList} from './list.ts';
 import {density, pictureContent, TileCache} from './picture.ts';
 import {iconButton} from './row.ts';
+import {Viewer} from './viewer.ts';
 
 /** Logical pixels at the normal font size. The stylesheet has the rest. */
 const WIDTH = 420;
@@ -76,6 +77,7 @@ export class HistoryView extends St.BoxLayout {
     private undoButton!: St.Button;
     private privateButton!: St.Button;
     private pager!: Pager<Item>;
+    private viewer: Viewer | null = null;
     private readonly tiles = new TileCache();
     private filter: Filter = 'all';
     private active = false;
@@ -186,7 +188,11 @@ export class HistoryView extends St.BoxLayout {
         [new St.Bin({style_class: 'stowage-empty-disc', x_align: CENTER, child: this.emptyIcon}), this.emptyTitle, this.emptyText, this.emptyButton]
             .forEach(child => inner.add_child(child));
         this.empty.add_child(inner);
-        this.details = Details.create(this.service, this.callbacks);
+        this.details = Details.create(this.service, {
+            choose: (item, rich) => this.callbacks.choose(item, rich),
+            pastes: () => this.callbacks.pastes(),
+            view: item => this.enlarge(item),
+        });
         this.body = new St.BoxLayout();
         [this.list, this.empty, this.details].forEach(child => this.body.add_child(child));
 
@@ -243,7 +249,14 @@ export class HistoryView extends St.BoxLayout {
     }
 
     focus(): void {
-        this.entry.grab_key_focus();
+        // The keys belong to the viewer as long as it covers the menu.
+        if (!this.viewer)
+            this.entry.grab_key_focus();
+    }
+
+    /** The menu starts to close, whatever the reason. */
+    leave(): void {
+        this.viewer?.close();
     }
 
     /** After the menu closed: no clipboard content stays in the shell. */
@@ -275,6 +288,7 @@ export class HistoryView extends St.BoxLayout {
     changed(): void {
         if (this.active)
             this.reload(true);
+        this.viewer?.locate();
     }
 
     // ----- data ---------------------------------------------------------------
@@ -571,6 +585,24 @@ export class HistoryView extends St.BoxLayout {
         this.details.grab_key_focus();
     }
 
+    /** The picture on the whole monitor, on top of the menu. */
+    private enlarge(item: Item): void {
+        if (item.kind !== 'image' || this.viewer)
+            return;
+        this.viewer = Viewer.open(this.scope, this.service, item, this.query, this, {
+            choose: (picture, rich) => this.callbacks.choose(picture, rich),
+            pastes: () => this.callbacks.pastes(),
+            remove: picture => this.remove(picture),
+            undo: () => this.undo(),
+            closed: picture => {
+                this.viewer = null;
+                const index = this.pager.find(i => i.id === picture.id);
+                if (this.active && index >= 0)
+                    this.select(index);
+            },
+        });
+    }
+
     private leaveDetails(): void {
         this.inside = false;
         if (!this.beside)
@@ -590,6 +622,7 @@ export class HistoryView extends St.BoxLayout {
                 ['Ctrl+1 … 9', _('Use the entry with that number')],
                 ['Tab', _('Next filter')],
                 ['→  ←', _('Go to the preview and back')],
+                ['Ctrl+O', _('View the picture')],
                 ['Ctrl+P', _('Pin or unpin')],
                 ['Delete', _('Delete')],
                 ['Ctrl+Z', _('Undo')],
@@ -647,6 +680,9 @@ export class HistoryView extends St.BoxLayout {
             this.details.scrollBy(symbol === Clutter.KEY_Up ? -0.2 : -0.9);
             return Clutter.EVENT_STOP;
         case Clutter.KEY_Right:
+            // One step further in.
+            if (this.details.item)
+                this.enlarge(this.details.item);
             return Clutter.EVENT_STOP;
         }
         // Everything else works as in the list.
@@ -729,6 +765,7 @@ export class HistoryView extends St.BoxLayout {
         switch (symbol) {
         case Clutter.KEY_Home: this.select(0); return Clutter.EVENT_STOP;
         case Clutter.KEY_End: this.select(this.pager.total - 1); return Clutter.EVENT_STOP;
+        case Clutter.KEY_o: return stop(i => this.enlarge(i));
         case Clutter.KEY_p: return stop(i => this.pin(i));
         case Clutter.KEY_P: this.togglePrivate(); return Clutter.EVENT_STOP;
         case Clutter.KEY_z: this.undo(); return Clutter.EVENT_STOP;

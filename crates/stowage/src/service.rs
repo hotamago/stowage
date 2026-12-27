@@ -16,6 +16,8 @@ use tokio::net::unix::pipe::Receiver;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
+use crate::view::View;
+
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
 /// More unfinished captures than this means the caller lost track of them.
 const MAX_CAPTURES: usize = 16;
@@ -41,6 +43,9 @@ pub struct Service {
     captures: Mutex<HashMap<u64, Capture>>,
     next_capture: AtomicU64,
     revision: AtomicU64,
+    /// The open picture view, if any.
+    pub(crate) view: tokio::sync::Mutex<Option<View>>,
+    pub(crate) next_view: AtomicU64,
     /// Rung whenever the list changed.
     pub changed: Notify,
 }
@@ -61,6 +66,8 @@ impl Service {
             captures: Mutex::default(),
             next_capture: AtomicU64::new(1),
             revision: AtomicU64::new(1),
+            view: tokio::sync::Mutex::new(None),
+            next_view: AtomicU64::new(1),
             changed: Notify::new(),
         })
     }

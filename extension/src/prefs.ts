@@ -96,6 +96,11 @@ export default class StowagePreferences extends ExtensionPreferences {
         opening.add(this.switchRow(settings, 'show-indicator', _('Show the top bar icon')));
         page.add(opening);
 
+        const look = new Adw.PreferencesGroup({title: _('Appearance')});
+        look.add(this.scaleRow(settings, 'transparency', _('Transparency'),
+            _('How much of the windows behind shows through the history'), _('Solid')));
+        page.add(look);
+
         const choosing = new Adw.PreferencesGroup({title: _('Choosing an entry')});
         choosing.add(this.switchRow(settings, 'paste-on-select', _('Paste after choosing an entry'),
             _('Presses the paste shortcut of the focused app')));
@@ -328,6 +333,23 @@ export default class StowagePreferences extends ExtensionPreferences {
         });
         const row = new Adw.SpinRow({title, subtitle: subtitle ?? '', adjustment});
         settings.bind(key, adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        return row;
+    }
+
+    /** For values that are chosen by eye: every step is applied at once. `zero` names the left end. */
+    private scaleRow(settings: Gio.Settings, key: SettingKey, title: string, subtitle: string, zero: string): Adw.ActionRow {
+        const spec = SETTINGS[key];
+        if (spec.type !== 'i')
+            throw new Error(`${key} is not an integer`);
+        const adjustment = new Gtk.Adjustment({lower: spec.min, upper: spec.max, step_increment: 1, page_increment: 10});
+        const scale = new Gtk.Scale({
+            adjustment, digits: 0, draw_value: true, value_pos: Gtk.PositionType.LEFT, width_request: 240, valign: Gtk.Align.CENTER,
+        });
+        scale.set_format_value_func((_scale, value) => value === 0 ? zero : `${Math.round(value)}%`);
+        settings.bind(key, adjustment, 'value', Gio.SettingsBindFlags.DEFAULT);
+        const row = new Adw.ActionRow({title, subtitle});
+        row.add_suffix(scale);
+        row.set_activatable_widget(scale);
         return row;
     }
 

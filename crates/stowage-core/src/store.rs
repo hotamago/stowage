@@ -122,8 +122,7 @@ impl NewEntry {
             Role::Image => {
                 let info = picture::probe(body.open().ok()?)?;
                 (width, height) = (info.width, info.height);
-                thumb = picture::render(body.open().ok()?, &info, picture::THUMB)
-                    .and_then(|t| picture::to_png(&t));
+                thumb = picture::render(body.open().ok()?, picture::THUMB).and_then(|t| picture::to_png(&t));
                 let format = mime.rsplit(['/', '-']).next().unwrap_or("image").to_uppercase();
                 (Kind::Image, format!("{width} × {height} {format}"), String::new())
             }

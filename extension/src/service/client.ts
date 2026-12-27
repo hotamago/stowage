@@ -8,6 +8,7 @@ import type {Scope} from '../core/scope.ts';
 import {Backoff} from '../lib/resilience.ts';
 import type {Filter, Item, Kind} from '../lib/item.ts';
 import type {ServiceValue} from '../lib/settingsSpec.ts';
+import type {Rect, Size} from '../lib/viewport.ts';
 
 const NAME = 'io.github.hotamago.Stowage';
 const PATH = '/io/github/hotamago/Stowage';
@@ -33,6 +34,12 @@ interface Reply {
 }
 
 type Row = [number, string, string, string, boolean, number, number, number, number, boolean, boolean];
+
+/** Shared memory that the service writes one picture after the other into. */
+export interface PictureView {
+    id: number;
+    pixels: GLib.Bytes;
+}
 
 export interface Handlers {
     /** The service (re)started and has its configuration: record what the clipboard holds. */
@@ -221,6 +228,32 @@ export class ServiceClient {
             height: value.get_child_value(1).get_uint32(),
             rgba: value.get_child_value(2).get_data_as_bytes(),
         };
+    }
+
+    async beginView(): Promise<PictureView> {
+        const {value, fds} = await this.call('BeginView', null, '(tth)', 15_000);
+        const [id, , handle] = value.deepUnpack() as [number, number, number];
+        const fd = fds!.steal_fds()[handle];
+        try {
+            return {id, pixels: GLib.MappedFile.new_from_fd(fd, false).get_bytes()};
+        } finally {
+            quietly(() => GLib.close(fd));
+        }
+    }
+
+    /** Fills the memory of the view, so the answer has to be used before the next question. An empty `region` is all of it. */
+    async viewPicture(view: number, id: number, region: Rect, maxWidth: number, maxHeight: number): Promise<{full: Size; part: Size}> {
+        const {x, y, width, height} = region;
+        const {value} = await this.call('ViewPicture',
+            new GLib.Variant('(tt(uuuu)(uu))', [view, id, [x, y, width, height], [maxWidth, maxHeight]]), '(uuuu)', 15_000);
+        const [fullWidth, fullHeight, partWidth, partHeight] = value.deepUnpack() as [number, number, number, number];
+        return {full: {width: fullWidth, height: fullHeight}, part: {width: partWidth, height: partHeight}};
+    }
+
+    /** Goes out even while the extension is being turned off, and nobody waits for the answer. */
+    endView(view: number): void {
+        Gio.DBus.session.call(NAME, PATH, IFACE, 'EndView', new GLib.Variant('(t)', [view]), null,
+            Gio.DBusCallFlags.NO_AUTO_START, -1, null, null);
     }
 
     async text(id: number, maxChars: number): Promise<{text: string; complete: boolean}> {

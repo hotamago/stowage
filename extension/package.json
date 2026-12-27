@@ -1,6 +1,6 @@
 {
   "name": "stowage-extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "GNOME Shell extension of Stowage, a clipboard history",
   "license": "GPL-2.0-or-later",

@@ -18,3 +18,4 @@ thiserror = "2"
 tracing.workspace = true
 unicode-normalization = "0.1"
 percent-encoding = "2"
+fast_image_resize = { version = "6", features = ["image"] }

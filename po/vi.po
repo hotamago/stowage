@@ -108,6 +108,18 @@ msgstr "Khi tắt hoặc trên màn hình nhỏ, phím mũi tên phải mở b�
 msgid "Show the top bar icon"
 msgstr "Hiện biểu tượng trên thanh trên"
 
+msgid "Appearance"
+msgstr "Giao diện"
+
+msgid "Transparency"
+msgstr "Độ trong suốt"
+
+msgid "How much of the windows behind shows through the history"
+msgstr "Cửa sổ phía sau hiện xuyên qua bảng lịch sử nhiều hay ít"
+
+msgid "Solid"
+msgstr "Đặc"
+
 msgid "Choosing an entry"
 msgstr "Khi chọn một mục"
 
@@ -226,6 +238,9 @@ msgstr "Đã nhập %d mục, bỏ qua %d"
 msgid "Import failed: %s"
 msgstr "Không nhập được: %s"
 
+msgid "View the picture"
+msgstr "Xem ảnh"
+
 msgid "Paste"
 msgstr "Dán"
 
@@ -278,7 +293,8 @@ msgid "One part is missing"
 msgstr "Còn thiếu một phần"
 
 msgid "Stowage keeps the history in a small service, and it is not installed."
-msgstr "Stowage giữ lịch sử trong một dịch vụ nhỏ, và dịch vụ đó chưa được cài."
+msgstr ""
+"Stowage giữ lịch sử trong một dịch vụ nhỏ, và dịch vụ đó chưa được cài."
 
 msgid "How to install it"
 msgstr "Xem cách cài"
@@ -365,3 +381,39 @@ msgstr "Ghim hoặc bỏ ghim"
 
 msgid "Clear all but the pinned"
 msgstr "Xoá hết, trừ mục ghim"
+
+msgid "Picture"
+msgstr "Ảnh"
+
+msgid "Previous picture"
+msgstr "Ảnh trước"
+
+msgid "Next picture"
+msgstr "Ảnh sau"
+
+msgid "Zoom out"
+msgstr "Thu nhỏ"
+
+msgid "Zoom in"
+msgstr "Phóng to"
+
+msgid "Whole picture"
+msgstr "Cả ảnh"
+
+msgid "Original size"
+msgstr "Kích thước gốc"
+
+msgid "Rotate left"
+msgstr "Xoay trái"
+
+msgid "Rotate right"
+msgstr "Xoay phải"
+
+msgid "Mirror"
+msgstr "Lật ngang"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "This picture cannot be shown"
+msgstr "Không hiện được ảnh này"

@@ -22,6 +22,17 @@ The menu asks for 40 entries at a time and has about ten row actors, however lon
 forgets everything it showed. The preview asks for the first 8000 characters or a picture of the right size once the
 selection rests on an entry; answers that come too late are dropped.
 
+The viewer shows one picture on the whole monitor. It has two textures: the whole picture as large as the monitor shows it,
+and, once it is zoomed, the visible part (and some more around it) with every pixel. Zooming and moving only change the
+transformation of an actor, so they never wait; the missing pixels are asked for when the movement rests. The service keeps
+the decoded picture for a while and writes what is asked for into one piece of shared memory that both sides have
+mapped. A JavaScript object that holds megabytes would stay until the garbage collector comes by, which knows nothing of its
+size; this way there is none. Closing the viewer gives the memory and the textures back at once.
+
+The menu paints its own background (`ui/surface.ts`). Its text colors are chosen for that color, and the theme's cannot be relied
+on: Blur my Shell takes the background away from every menu, which leaves white text on whatever window is behind.
+The default is solid; a test checks that all text stays readable over any color up to a transparency of 8%.
+
 The search field also counts the letters an input method still holds (Vietnamese, Japanese): they are in the layout of
 the text but not in its value, and `cursor-location-changed` of the input method is the only sign that they changed.
 Enter acts on `activate`, after the input method, so that letters typed just before it are not lost.

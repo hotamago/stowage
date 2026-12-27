@@ -18,6 +18,7 @@ import type {Item} from './lib/item.ts';
 import {SETTINGS, type SettingKey} from './lib/settingsSpec.ts';
 import {ServiceClient, ServiceError} from './service/client.ts';
 import {Indicator} from './ui/indicator.ts';
+import {Surface} from './ui/surface.ts';
 import {HistoryView} from './ui/view.ts';
 
 const WEBSITE = 'https://github.com/hotamago/stowage#install';
@@ -30,6 +31,7 @@ export class Runtime {
     private readonly watcher: ClipboardWatcher;
     private readonly paster: Paster;
     private readonly indicator: Indicator;
+    private readonly surface: Surface;
     private readonly view: HistoryView;
 
     constructor(extension: Extension, scope: Scope) {
@@ -63,6 +65,7 @@ export class Runtime {
             },
         });
         const menu = this.indicator.popup;
+        this.surface = new Surface(this.scope, menu.box, () => this.settings.get('transparency'));
         menu.box.add_child(this.view);
         this.scope.connect(menu, 'open-state-changed', (_m: unknown, open: boolean) => {
             if (open) {
@@ -70,6 +73,9 @@ export class Runtime {
                 this.scope.idle('focus', () => this.view.focus());
                 if (this.service.link !== 'ready')
                     this.service.connect();
+            } else {
+                // Before the menu gives its grab back: that of the viewer is on top of it.
+                this.view.leave();
             }
         });
         this.scope.connect(menu, 'menu-closed', () => this.view.deactivate());
@@ -103,6 +109,8 @@ export class Runtime {
             this.indicator.container.visible = this.settings.get('show-indicator');
         if (keys.has('private-mode'))
             this.showState();
+        if (keys.has('transparency'))
+            this.surface.paint();
         if ([...keys].some(key => 'service' in SETTINGS[key]))
             this.service.connect();
     }

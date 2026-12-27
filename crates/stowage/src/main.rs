@@ -3,6 +3,7 @@
 mod bus;
 mod service;
 mod system;
+mod view;
 
 use std::io::{self, IsTerminal, Read, Write};
 use std::path::PathBuf;
@@ -79,6 +80,7 @@ fn data_dir() -> Result<PathBuf> {
 async fn run() -> Result<()> {
     // Nothing we create is readable by others.
     rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
+    system::return_large_blocks();
     let dir = data_dir()?;
     let library = tokio::task::spawn_blocking(move || Library::open(&dir)).await??;
     let service = Service::new(library);

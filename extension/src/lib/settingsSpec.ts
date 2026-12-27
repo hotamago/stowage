@@ -26,6 +26,8 @@ export const SETTINGS = {
         summary: 'Where the shortcut opens the history'},
     'show-preview': {type: 'b', default: true,
         summary: 'Show the selected entry next to the list'},
+    'transparency': {type: 'i', default: 0, min: 0, max: 100,
+        summary: 'How much shows through the background of the history (%, 0 = solid)'},
     'show-indicator': {type: 'b', default: true,
         summary: 'Show the icon in the top bar'},
     'paste-on-select': {type: 'b', default: true,

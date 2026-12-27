@@ -23,6 +23,11 @@
       <default>true</default>
       <summary>Show the selected entry next to the list</summary>
     </key>
+    <key name="transparency" type="i">
+      <range min="0" max="100"/>
+      <default>0</default>
+      <summary>How much shows through the background of the history (%, 0 = solid)</summary>
+    </key>
     <key name="show-indicator" type="b">
       <default>true</default>
       <summary>Show the icon in the top bar</summary>

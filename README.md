@@ -9,11 +9,15 @@ A clipboard history for GNOME Shell 50 that stays fast, private and out of the w
   instead of listing it twice.
 - **Know it at a glance**: code, commands, addresses, links and files each have their own mark, and the selected entry is
   shown in full: the picture, the lines of code, the color.
+- **Look closely**: a click on a picture opens it on the whole monitor to zoom, move, rotate and go through all your pictures.
+  A screenshot of 100 megapixels is as smooth as a small one.
 - **Search as you type**, without accents if you like: `tieng viet` finds "Tiếng Việt".
 - **Paste right away**: Enter, a click or the number of an entry pastes it into the window you came from, with the shortcut that window
   understands (terminals included).
 - **Private**: contents marked by password managers are never recorded, private mode and excluded apps record nothing,
   files are readable by you only, and deleted entries are wiped from the disk.
+- **Readable on every desktop**: the history has its own background, so it stays legible when the theme or Blur my Shell
+  makes menus see-through. How much shines through is up to you.
 - **Never in the way**: storage, search and pictures live in a separate service. A dead service, a full disk, a damaged
   database or a 40 MiB copy does not stop the shell, and what you copied stays in the clipboard.
 
@@ -49,6 +53,7 @@ stowage import                                             # its history and pin
 | Up, Down, Page Up, Page Down, Ctrl+Home, Ctrl+End | Move |
 | Tab, Shift+Tab | All, pinned, text, links, images, files |
 | Right, Left | Go into the preview to scroll it, go back |
+| Ctrl+O, or a click on the preview | View the picture |
 | Ctrl+P | Pin |
 | Delete, Ctrl+Shift+Delete | Delete the entry, or all that are not pinned |
 | Ctrl+Z | Undo that, step by step (15 seconds each) |
@@ -56,7 +61,19 @@ stowage import                                             # its history and pin
 | F1 | Show these keys |
 | Esc | One step back: preview, search, menu |
 
-The shortcut, the limits and everything else are in the settings (gear icon). All keys of the settings:
+In the picture viewer:
+
+| Key | |
+|---|---|
+| Wheel, pinch, + and − | Zoom |
+| 0, 1, double click | Whole picture, original size, switch between them |
+| Drag, arrows | Move a picture that is larger than the monitor |
+| Left, Right, Page Up, Page Down | Previous and next picture |
+| R, Shift+R, H, V | Rotate right and left, mirror sideways and upside down |
+| Enter, Delete, Z | Paste, delete, undo |
+| Esc, or a click beside the picture | Back to the history |
+
+The shortcut, the transparency, the limits and everything else are in the settings (gear icon). All keys of the settings:
 [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## Command line

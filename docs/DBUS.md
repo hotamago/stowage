@@ -45,6 +45,21 @@ The shell reads the clipboard; the service decides what is worth reading.
 - `Open(t id, b rich, b use) → (s mimetype, t size, h content)`: sealed, readable descriptor with the content. `rich`
   asks for HTML when there is any. `use` marks the entry as the current clipboard content and as just used.
 
+## Viewing
+
+For the picture viewer. The service writes pixels into one shared memory file and the shell maps it once, so that no
+megabytes travel over the bus or wait for a garbage collector.
+
+- `BeginView() → (t view, t size, h pixels)`: `pixels` is a memory file of `size` bytes (64 MiB, takes up only what is
+  written). There is one viewer: a new view ends the one before.
+- `ViewPicture(t view, t id, (uuuu) area, (uu) max) → (u full_width, u full_height, u part_width, u part_height)`:
+  writes the rectangle `area` (x, y, width, height) of the picture to the start of the file, scaled down (never up) to
+  fit into `max`: `part_height` rows of `part_width` RGBA pixels, premultiplied with their alpha, no padding. A
+  width or height of 0 means the whole picture, a rectangle that sticks out is cut, a side of `max` is at most 4096.
+  Requests are answered in their order, and each one overwrites the pixels of the one before.
+- `EndView(t view)`: gives the memory back at once, also where it is still mapped. A view ends by itself after 10
+  minutes without a request.
+
 ## Changing
 
 - `SetPinned(at ids, b pinned)`
@@ -68,5 +83,5 @@ The shell reads the clipboard; the service decides what is worth reading.
 
 ## Errors
 
-`org.freedesktop.DBus.Error.InvalidArgs` for bad arguments, `...FileNotFound` when an entry or its content is gone,
+`org.freedesktop.DBus.Error.InvalidArgs` for bad arguments (also a view that has ended), `...FileNotFound` when an entry or its content is gone,
 `...Failed` for everything else.
