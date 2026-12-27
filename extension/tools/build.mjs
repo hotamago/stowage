@@ -8,7 +8,7 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSy
 import {dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {VARIANTS} from './palette.ts';
+import {VARIANTS} from './palette.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(root, '..');

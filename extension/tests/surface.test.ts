@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {withSurface} from '../src/lib/surface.ts';
-import {VARIANTS} from '../tools/palette.ts';
+import {VARIANTS} from '../tools/palette.mjs';
 
 type Color = number[];
 const parse = (text: string): Color => text.startsWith('#')
